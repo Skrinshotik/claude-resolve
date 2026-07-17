@@ -566,6 +566,12 @@ body, #root {
     color: var(--fg-0);
     border: var(--size-1) solid var(--line-soft);
 }
+.message-context {
+    align-self: flex-end;
+    color: var(--fg-3);
+    font: var(--fs-10)/1.3 var(--font-mono);
+    padding: 0 var(--size-4);
+}
 .msg.assistant .bubble { background: transparent; padding: var(--size-8) 0; }
 .msg.error .bubble { color: var(--color-error); }
 
@@ -811,18 +817,22 @@ body, #root {
 
 /* ───────────── composer ───────────── */
 
-.composer {
+.composer-shell {
     flex: 0 0 auto;
-    display: grid;
-    grid-template-columns: var(--size-28) 1fr auto;
-    align-items: center;
-    gap: var(--size-8);
-    padding: var(--size-8) var(--size-10);
     border-top: var(--size-1) solid var(--line-soft);
     background: var(--gradient-composer);
 }
 
-.composer-gear {
+.composer {
+    display: grid;
+    grid-template-columns: var(--size-28) var(--size-28) minmax(0, 1fr) auto;
+    align-items: end;
+    gap: var(--size-8);
+    padding: var(--size-8) var(--size-10);
+}
+
+.composer-gear,
+.composer-context {
     position: relative;
     width: var(--size-28);
     height: var(--size-28);
@@ -836,8 +846,11 @@ body, #root {
     transition: background var(--duration-normal) var(--ease-out-quint),
                 color var(--duration-normal) var(--ease-out-quint);
 }
-.composer-gear:hover { background: var(--bg-3); color: var(--fg-0); }
-.composer-gear.on { color: var(--warm-200); background: var(--warm-bg-soft); }
+.composer-gear:hover,
+.composer-context:hover:not(:disabled) { background: var(--bg-3); color: var(--fg-0); }
+.composer-gear.on,
+.composer-context.on { color: var(--warm-200); background: var(--warm-bg-soft); }
+.composer-context:disabled { opacity: .45; cursor: default; }
 /* Only the icon spins on hover — the button box stays put. */
 .composer-gear svg { transition: transform .3s var(--ease-spring); }
 .composer-gear:hover svg { transform: rotate(40deg); }
@@ -854,7 +867,7 @@ body, #root {
 
 .input-wrap {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     border: var(--size-1) solid var(--line);
     border-radius: var(--size-8);
     background: var(--bg-3);
@@ -876,9 +889,58 @@ body, #root {
     color: var(--fg-0);
     font: var(--fs-13)/1.4 var(--font-sans);
     padding: var(--size-9) var(--size-12);
+    resize: none;
+    overflow-y: hidden;
+    min-height: var(--size-36);
+    max-height: calc(8.4em + var(--size-18));
+    display: block;
 }
 .composer-input::placeholder { color: var(--fg-3); }
 .composer-input:disabled { opacity: .6; }
+
+.context-status {
+    display: flex;
+    flex-direction: column;
+    gap: var(--size-4);
+    padding: var(--size-8) var(--size-10) 0 calc(var(--size-10) + var(--size-28) + var(--size-8) + var(--size-28) + var(--size-8));
+}
+.context-chip {
+    display: flex;
+    align-items: center;
+    gap: var(--size-6);
+    min-width: 0;
+    width: fit-content;
+    max-width: 100%;
+    padding: var(--size-5) var(--size-8);
+    border: var(--size-1) solid color-mix(in srgb, var(--warm-300) 40%, transparent);
+    border-radius: var(--size-6);
+    background: var(--warm-bg-soft);
+    color: var(--fg-1);
+    font: var(--fs-10)/1.3 var(--font-mono);
+}
+.context-chip > span:first-of-type {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.context-chip.warn { border-color: color-mix(in srgb, var(--color-warn) 45%, transparent); }
+.context-mode { color: var(--fg-3); white-space: nowrap; }
+.context-chip button {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--fg-3);
+    cursor: pointer;
+    font: var(--fs-14)/1 var(--font-sans);
+    padding: 0;
+}
+.context-chip button:hover { color: var(--fg-0); }
+.context-error,
+.context-warning {
+    color: var(--color-error);
+    font: var(--fs-10)/1.35 var(--font-mono);
+}
+.context-warning { color: var(--color-warn); }
 
 .send {
     appearance: none;

@@ -23,6 +23,14 @@ export const Gear = (p) => (
     </svg>
 );
 
+export const Captions = (p) => (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" {...p}>
+        <rect x="3" y="5" width="18" height="14" rx="3" />
+        <path d="M7 11h3M7 15h4M14 11h3M14 15h3" />
+    </svg>
+);
+
 export const Sync = (p) => (
     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor"
          strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" {...p}>

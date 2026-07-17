@@ -171,7 +171,7 @@ $RendererSrc      = Join-Path $PluginSrc 'renderer'
 # Windows/ProgramData path includes the "Support" segment (the macOS path omits
 # it) — this matches Blackmagic's per-platform layout. Do not "sync" the two.
 $Dest             = Join-Path $env:ProgramData 'Blackmagic Design\DaVinci Resolve\Support\Workflow Integration Plugins\com.clauderesolve.plugin'
-$InstallerVersion = '0.5.5-beta'
+$InstallerVersion = '0.7.0-beta'
 
 # Runtime-dependency readiness tracker. Each dep we can't verify at the end is
 # recorded with the exact fix command the plugin's runtime shows, so the
@@ -224,6 +224,42 @@ function Resolve-Claude {
         if ($p -and (Test-Path $p)) { return $p }
     }
     return $null
+}
+
+# Resolve the newest runnable Codex CLI. Desktop updates can leave an older
+# compatibility binary in Programs while the current runtime lives in the
+# per-user OpenAI cache, so install-path order is not a reliable version test.
+function Resolve-Codex {
+    if ($env:CODEX_CLI_PATH -and (Test-Path $env:CODEX_CLI_PATH)) {
+        return $env:CODEX_CLI_PATH
+    }
+    $candidates = @()
+    $runtimeRoot = Join-Path $env:LOCALAPPDATA 'OpenAI\Codex\bin'
+    if (Test-Path $runtimeRoot) {
+        $candidates += Get-ChildItem -LiteralPath $runtimeRoot -Directory -ErrorAction SilentlyContinue |
+            ForEach-Object { Join-Path $_.FullName 'codex.exe' }
+    }
+    $candidates += Get-Command codex -All -ErrorAction SilentlyContinue |
+        ForEach-Object { $_.Source }
+    $candidates += @(
+        (Join-Path $env:LOCALAPPDATA 'Programs\OpenAI\Codex\bin\codex.exe'),
+        (Join-Path $env:APPDATA 'npm\codex.cmd'),
+        (Join-Path $env:LOCALAPPDATA 'npm\codex.cmd')
+    )
+    $best = $null
+    foreach ($p in ($candidates | Select-Object -Unique)) {
+        if (-not $p -or -not (Test-Path $p)) { continue }
+        try {
+            $output = (& $p --version 2>$null | Out-String)
+            if ($output -match '(\d+)\.(\d+)\.(\d+)') {
+                $version = [version]::new([int]$Matches[1], [int]$Matches[2], [int]$Matches[3])
+                if (-not $best -or $version -gt $best.Version) {
+                    $best = [pscustomobject]@{ Path = $p; Version = $version }
+                }
+            }
+        } catch {}
+    }
+    return $best.Path
 }
 
 # Elevate ONLY the plugin copy: everything else runs as the invoking user so
@@ -388,8 +424,27 @@ if ($nodeMajor -lt 18) {
 $nodeVer = (& node --version).Trim()
 Ok "Node.js $nodeVer"
 
-# 3 - Claude Code CLI
-Step 3 'Checking Claude Code CLI'
+# 3 - AI provider CLIs
+Step 3 'Checking Codex and Claude Code CLIs'
+$codexPath = Resolve-Codex
+if (-not $codexPath) {
+    Warn 'Codex CLI not found - installing via npm...'
+    & npm install -g '@openai/codex'
+    Sync-Path
+    $codexPath = Resolve-Codex
+}
+if ($codexPath -and (Test-Runs $codexPath @('--version'))) {
+    Ok 'Codex CLI ready.'
+} else {
+    Warn 'Codex CLI missing or not runnable. Install it: npm install -g @openai/codex'
+    Add-DepWarning 'Codex CLI' 'npm install -g @openai/codex'
+}
+if ($codexPath -and (Test-Runs $codexPath @('login', 'status'))) {
+    Ok 'Codex is logged in.'
+} else {
+    Warn 'Codex is not logged in yet - run "codex login" in a terminal (or use the plugin login button).'
+}
+
 $claudePath = Resolve-Claude
 if (-not $claudePath) {
     Warn 'Claude Code CLI not found - installing via npm...'

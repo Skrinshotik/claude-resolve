@@ -5,10 +5,10 @@ A Workflow Integration Plugin for **DaVinci Resolve Studio** (the free edition c
 ## Before you start
 
 - **DaVinci Resolve Studio** installed (tested on Studio 21; the installer checks Resolve is present but not its version).
-- A **Claude Pro or Max** plan. Auth is the Claude Code CLI's own login — no API key is used or stored.
-- Internet access for the first install (it downloads the Claude CLI and Playwright Chromium).
+- A signed-in **Codex** or **Claude Code** account. Authentication stays in the selected CLI; no API key is read or stored by the plugin.
+- Internet access for the first install (it downloads provider CLIs and Playwright Chromium).
 
-The installer handles the rest: it auto-installs **Node.js 18+**, the **Claude Code CLI**, **Playwright Chromium**, and **ffmpeg** (winget on Windows, Homebrew on macOS) if missing, verifies all four, and ends with a clear summary of anything left to fix. If a package manager is unavailable, it prints the exact command to run instead of failing silently.
+The installer handles the rest: it auto-installs **Node.js 18+**, **Codex CLI**, **Claude Code CLI**, **Playwright Chromium**, and **ffmpeg** (winget on Windows, Homebrew on macOS) if missing, verifies them, and ends with a clear summary of anything left to fix. If a package manager is unavailable, it prints the exact command to run instead of failing silently.
 
 ## Windows
 
@@ -27,13 +27,23 @@ The installer handles the rest: it auto-installs **Node.js 18+**, the **Claude C
 3. **ffmpeg** is installed automatically via Homebrew. If Homebrew isn't installed, the end summary tells you to run `brew install ffmpeg` yourself.
 4. Restart DaVinci Resolve.
 
+## Sign in to Codex
+
+Codex is the default provider. If the installer reports "not logged in," run `codex login` in a terminal (or use the plugin's login button) and finish the browser sign-in.
+
 ## Sign in to Claude
 
-If the installer reports "not logged in," run `claude login` in a terminal (or use the plugin's login button) and finish the browser sign-in with your Pro/Max account.
+If you select Claude Code and the installer reports "not logged in," run `claude login` in a terminal (or use the plugin's login button) and finish the browser sign-in with your Pro/Max account.
+
+## Permissions
+
+Codex uses its `read-only` sandbox because it only generates HTML text. Rendering, ffmpeg encoding, and Resolve timeline import are performed by the plugin itself, so the model does not need write or shell access. The Codex provider also disables globally configured MCP servers for its ephemeral thread without editing the user's Codex configuration. Claude Code keeps the upstream plugin's original `acceptEdits` mode.
 
 ## Open the plugin
 
 In Resolve: **Workspace > Workflow Integration > Claude Resolve**.
+
+For subtitle-aware motion graphics in Resolve 21, create subtitles on the timeline, set In/Out (maximum 30 seconds), then use the captions button next to the plugin prompt. The plugin reads the first enabled subtitle track directly and does not alter Deliver settings or automatically create subtitles.
 
 ## Fixes for common failures
 

@@ -34,9 +34,10 @@ function spawnClaude() {
     stdoutBuffer = '';
 
     const config = readConfig();
+    const providerConfig = config.providers.claude;
     const args = [
         '-p',
-        '--model', normalizeModel(config.model),
+        '--model', normalizeModel(providerConfig.model),
         '--input-format', 'stream-json',
         '--output-format', 'stream-json',
         '--verbose',
@@ -45,8 +46,8 @@ function spawnClaude() {
     ];
     // Effort is session-level; 'auto' = don't pass the flag (use the model's
     // adaptive default). Only forward a value this CLI build accepts.
-    if (config.effort && config.effort !== 'auto' && EFFORT_VALUES.has(config.effort)) {
-        args.push('--effort', config.effort);
+    if (providerConfig.effort && providerConfig.effort !== 'auto' && EFFORT_VALUES.has(providerConfig.effort)) {
+        args.push('--effort', providerConfig.effort);
     }
 
     // Quote the command: with shell:true the path is parsed by the shell, so a
@@ -71,13 +72,13 @@ function spawnClaude() {
                 const msg = JSON.parse(line);
                 handleStreamMessage(msg);
             } catch (_e) {
-                mainWindow.webContents.send('claude:stdout', line);
+                mainWindow.webContents.send('agent:stdout', line);
             }
         }
     });
 
     proc.stderr.on('data', (data) => {
-        mainWindow.webContents.send('claude:stderr', data.toString());
+        mainWindow.webContents.send('agent:stderr', data.toString());
     });
 
     proc.on('close', () => {
@@ -92,14 +93,14 @@ function spawnClaude() {
             sendContextMessage();
         } else if (isAborting) {
             isAborting = false;
-            mainWindow.webContents.send('claude:done', 2);
+            mainWindow.webContents.send('agent:done', 2);
             spawnClaude();
             sendContextMessage();
         }
     });
 
     proc.on('error', (err) => {
-        mainWindow.webContents.send('claude:stderr', err.message);
+        mainWindow.webContents.send('agent:stderr', err.message);
         if (claudeProcess === proc) {
             claudeProcess = null;
         }
@@ -112,7 +113,7 @@ function handleStreamMessage(msg) {
 
         const usage = msg.message?.usage;
         if (usage) {
-            mainWindow.webContents.send('claude:status', {
+            mainWindow.webContents.send('agent:status', {
                 type: 'tokens',
                 input: usage.input_tokens || 0,
                 output: usage.output_tokens || 0
@@ -123,9 +124,9 @@ function handleStreamMessage(msg) {
         if (Array.isArray(content)) {
             for (const block of content) {
                 if (block.type === 'text' && block.text) {
-                    mainWindow.webContents.send('claude:stdout', block.text);
+                    mainWindow.webContents.send('agent:stdout', block.text);
                 } else if (block.type === 'tool_use') {
-                    mainWindow.webContents.send('claude:status', {
+                    mainWindow.webContents.send('agent:status', {
                         type: 'tool',
                         name: block.name,
                         file: block.input?.file_path || block.input?.path || block.input?.pattern || block.input?.command || null
@@ -138,12 +139,12 @@ function handleStreamMessage(msg) {
             isContextTurn = false;
             return;
         }
-        mainWindow.webContents.send('claude:status', {
+        mainWindow.webContents.send('agent:status', {
             type: 'result',
             cost: msg.total_cost_usd ?? null,
             duration: msg.duration_ms ?? null
         });
-        mainWindow.webContents.send('claude:done', msg.is_error ? 1 : 0);
+        mainWindow.webContents.send('agent:done', msg.is_error ? 1 : 0);
     }
 }
 
@@ -523,4 +524,35 @@ function setupClaudeHandlers(ipcMain, win) {
     ipcMain.handle('claude:start', handleStart);
 }
 
-module.exports = { setupClaudeHandlers, cleanupClaude };
+function setup(win) {
+    mainWindow = win;
+}
+
+function listModels() {
+    return {
+        provider: 'claude',
+        models: selectors.models.map(model => ({
+            id: model.value,
+            label: model.label,
+            description: model.sub,
+            isDefault: model.value === DEFAULT_MODEL,
+            efforts: selectors.effort
+        }))
+    };
+}
+
+module.exports = {
+    id: 'claude',
+    setup,
+    start: handleStart,
+    send: handleClaudeSend,
+    abort: handleClaudeAbort,
+    restart: handleRestart,
+    checkAuth: handleCheckAuth,
+    openLoginTerminal: handleOpenLoginTerminal,
+    cleanup: cleanupClaude,
+    listModels,
+    buildSystemPrompt,
+    setupClaudeHandlers,
+    cleanupClaude
+};

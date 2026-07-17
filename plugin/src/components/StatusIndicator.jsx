@@ -19,7 +19,12 @@ function shortPath(p) {
     return name.length > 24 ? name.slice(0, 21) + '...' : name;
 }
 
-const MODEL_LABELS = Object.fromEntries(SELECTORS.models.map(m => [m.value, m.label]));
+const MODEL_LABELS = {
+    ...Object.fromEntries(SELECTORS.models.map(m => [m.value, m.label])),
+    'gpt-5.6-sol': 'GPT-5.6 Sol',
+    'gpt-5.6-terra': 'GPT-5.6 Terra',
+    'gpt-5.6-luna': 'GPT-5.6 Luna'
+};
 
 export default function StatusIndicator({ tool, tokens, model }) {
     const [elapsed, setElapsed] = useState(0);

@@ -4,7 +4,7 @@ const os = require('os');
 const { pathToFileURL } = require('url');
 const { shell } = require('electron');
 const { spawn } = require('child_process');
-const { getResolve, getCurrentProject } = require('./resolve');
+const { getResolve, getCurrentProject, handleValidateTimelineContext } = require('./resolve');
 const { readConfig } = require('./config');
 const {
     findExecutable, ENV, PLAYWRIGHT_BROWSERS_PATH,
@@ -86,7 +86,7 @@ async function findEmptyTrack(timeline, atFrame, clipFrames) {
 //   { imported: false, placed: false, reason } — couldn't even reach the bin
 //   { imported: true,  placed: false, reason } — in the bin, not on the timeline
 //   { imported: true,  placed: true,  track  } — on the timeline
-async function importToTimeline(movPath) {
+async function importToTimeline(movPath, placement = null) {
     const resolve = await getResolve();
     if (!resolve) return { imported: false, placed: false, reason: 'Resolve is not connected' };
 
@@ -112,10 +112,15 @@ async function importToTimeline(movPath) {
         const timeline = await project.GetCurrentTimeline();
         if (!timeline) return { imported: true, placed: false, reason: 'no timeline is open' };
 
-        const tc = await timeline.GetCurrentTimecode();
         const fpsStr = await timeline.GetSetting('timelineFrameRate');
         const fps = parseFloat(fpsStr) || 25;
-        const playheadFrame = timecodeToFrame(tc, fps);
+        const tc = placement ? null : await timeline.GetCurrentTimecode();
+        const playheadFrame = placement
+            ? Number(placement.recordFrame)
+            : timecodeToFrame(tc, fps);
+        if (!Number.isFinite(playheadFrame)) {
+            return { imported: true, placed: false, reason: 'the requested timeline placement frame is invalid' };
+        }
 
         const clipProps = await clip.GetClipProperty();
         const clipFrames = parseInt(clipProps.Frames) || Math.round(fps * 5);
@@ -158,7 +163,13 @@ async function importToTimeline(movPath) {
     }
 }
 
-async function handleRenderMov(_event, { html, name, fps, width, height }) {
+async function handleRenderMov(_event, { html, name, fps, width, height, placement = null, durationFrames = null }) {
+    if (placement) {
+        const validation = await handleValidateTimelineContext(null, placement);
+        if (!validation.valid) {
+            return { success: false, error: validation.error };
+        }
+    }
     // Pre-flight: fail in <1s with an actionable message when ffmpeg is
     // missing, instead of after a full frame render.
     const ffmpeg = resolveFfmpeg();
@@ -195,14 +206,20 @@ async function handleRenderMov(_event, { html, name, fps, width, height }) {
     return new Promise((resolve) => {
         // Run render.js with the bundled Electron acting as plain Node
         // (ELECTRON_RUN_AS_NODE) — no dependency on a system `node` or PATH.
-        const proc = spawn(process.execPath, [
+        const renderArgs = [
             renderScript, htmlPath,
             '--fps', String(fps),
             '--width', String(width),
             '--height', String(height),
             '--output', movPath,
             '--ffmpeg', ffmpeg
-        ], { env: { ...ENV, ELECTRON_RUN_AS_NODE: '1', PLAYWRIGHT_BROWSERS_PATH } });
+        ];
+        if (durationFrames != null) {
+            renderArgs.push('--duration-frames', String(durationFrames));
+        }
+        const proc = spawn(process.execPath, renderArgs, {
+            env: { ...ENV, ELECTRON_RUN_AS_NODE: '1', PLAYWRIGHT_BROWSERS_PATH }
+        });
 
         let buf = '';
         let stderrBuf = '';
@@ -249,7 +266,7 @@ async function handleRenderMov(_event, { html, name, fps, width, height }) {
                 return;
             }
             try {
-                const r = await importToTimeline(movPath);
+                const r = await importToTimeline(movPath, placement);
                 resolve({
                     success: true,
                     path: movPath,

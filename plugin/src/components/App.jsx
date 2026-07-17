@@ -22,12 +22,26 @@ export default function App() {
     const [authState, setAuthState] = useState('checking');
     const [welcomed, setWelcomed] = useState(true);
     const [sidebarOpen, setSidebarOpen] = useState(false);
-    const [config, setConfig] = useState({ fps: 25, width: 1920, height: 1080 });
+    const [config, setConfig] = useState({
+        provider: 'codex',
+        providers: {
+            codex: { model: 'gpt-5.6-sol', effort: 'medium' },
+            claude: { model: 'sonnet', effort: 'auto' }
+        },
+        fps: 25,
+        width: 1920,
+        height: 1080
+    });
+    const [capabilities, setCapabilities] = useState({ provider: 'codex', models: [] });
     const [messages, setMessages] = useState([]);
     const [isProcessing, setIsProcessing] = useState(false);
     const [activeTool, setActiveTool] = useState(null);
     const [tokenCount, setTokenCount] = useState(0);
     const [updateAvailable, setUpdateAvailable] = useState(false);
+    const [timelineContext, setTimelineContext] = useState(null);
+    const [timelineContextPending, setTimelineContextPending] = useState(false);
+    const [timelineContextError, setTimelineContextError] = useState('');
+    const [isAttachingContext, setIsAttachingContext] = useState(false);
     const nextId = useRef(0);
 
     useEffect(() => {
@@ -47,13 +61,13 @@ export default function App() {
             });
         }
 
-        window.claudeAPI.onOutput((data) => {
+        window.agentAPI.onOutput((data) => {
             setActiveTool(null);
             appendToLast(data);
         });
-        window.claudeAPI.onError(appendToLast);
+        window.agentAPI.onError(appendToLast);
 
-        window.claudeAPI.onStatus((data) => {
+        window.agentAPI.onStatus((data) => {
             if (data.type === 'tool') {
                 setActiveTool({ name: data.name, file: data.file });
             } else if (data.type === 'tokens') {
@@ -61,7 +75,7 @@ export default function App() {
             }
         });
 
-        window.claudeAPI.onDone((code) => {
+        window.agentAPI.onDone((code) => {
             setMessages(prev => {
                 const last = prev[prev.length - 1];
                 if (!last || last.type !== 'assistant') return prev;
@@ -83,10 +97,14 @@ export default function App() {
         });
 
         window.overlayAPI.syncToMediaPool().catch(() => {});
-        window.configAPI.get().then(setConfig);
-
-        window.claudeAPI.checkAuth().then((result) => {
-            setAuthState(result.status);
+        window.configAPI.get().then(async storedConfig => {
+            setConfig(storedConfig);
+            const [auth, catalog] = await Promise.all([
+                window.agentAPI.checkAuth(storedConfig.provider),
+                window.agentAPI.listModels(storedConfig.provider)
+            ]);
+            setAuthState(auth.status);
+            setCapabilities(catalog);
         });
 
         window.updatesAPI.check()
@@ -102,35 +120,82 @@ export default function App() {
 
     function handleSend(text) {
         setWelcomed(false);
+        const contextForTurn = timelineContextPending ? timelineContext : null;
         const userId = nextId.current++;
         const assistantId = nextId.current++;
         setMessages(prev => [
             ...prev,
-            { id: userId, type: 'user', text },
-            { id: assistantId, type: 'assistant', text: 'Thinking...', isThinking: true, isError: false, parsed: null }
+            { id: userId, type: 'user', text, timelineContext, contextAttached: !!contextForTurn },
+            {
+                id: assistantId,
+                type: 'assistant',
+                text: 'Thinking...',
+                isThinking: true,
+                isError: false,
+                parsed: null,
+                timelineContext
+            }
         ]);
+        setTimelineContextPending(false);
+        setTimelineContextError('');
         setIsProcessing(true);
         setActiveTool(null);
         setTokenCount(0);
-        window.claudeAPI.sendPrompt(text);
+        window.agentAPI.sendPrompt({ text, timelineContext: contextForTurn });
     }
 
     function handleStop() {
-        window.claudeAPI.abort();
+        window.agentAPI.abort();
+    }
+
+    async function handleAttachTimelineContext() {
+        setIsAttachingContext(true);
+        setTimelineContextError('');
+        try {
+            const context = await window.resolveAPI.getTimelineContext();
+            setTimelineContext(context);
+            setTimelineContextPending(true);
+        } catch (error) {
+            const message = String(error?.message || error || 'Could not read timeline context.')
+                .replace(/^Error invoking remote method '[^']+':\s*/i, '');
+            setTimelineContextError(message);
+        } finally {
+            setIsAttachingContext(false);
+        }
+    }
+
+    function handleClearTimelineContext() {
+        setTimelineContext(null);
+        setTimelineContextPending(false);
+        setTimelineContextError('');
     }
 
     async function handleConfigChange(partial) {
         const updated = await window.configAPI.set(partial);
-        const needsRestart =
-            (partial.model && partial.model !== config.model) ||
-            (partial.effort && partial.effort !== config.effort);
+        const previousProvider = config.provider;
+        const nextProvider = updated.provider;
+        const previousAgentConfig = config.providers?.[previousProvider] || {};
+        const nextAgentConfig = updated.providers?.[nextProvider] || {};
+        const needsRestart = previousProvider !== nextProvider ||
+            previousAgentConfig.model !== nextAgentConfig.model ||
+            previousAgentConfig.effort !== nextAgentConfig.effort;
         setConfig(updated);
+        if (previousProvider !== nextProvider) {
+            setAuthState('checking');
+            const [auth, catalog] = await Promise.all([
+                window.agentAPI.checkAuth(nextProvider),
+                window.agentAPI.listModels(nextProvider)
+            ]);
+            setAuthState(auth.status);
+            setCapabilities(catalog);
+        }
         if (needsRestart && !welcomed) {
             setMessages([]);
             setIsProcessing(false);
             setActiveTool(null);
-            window.claudeAPI.restart();
+            window.agentAPI.restart();
         }
+        if (needsRestart) handleClearTimelineContext();
     }
 
     // Sidebar closed → narrow window; open → wide window.
@@ -149,6 +214,7 @@ export default function App() {
                 {sidebarOpen && (
                     <Sidebar
                         config={config}
+                        capabilities={capabilities}
                         onConfigChange={handleConfigChange}
                     />
                 )}
@@ -156,6 +222,7 @@ export default function App() {
                     {showWelcome ? (
                         <WelcomeScreen
                             authState={authState}
+                            provider={config.provider}
                             onAuthStateChange={setAuthState}
                             onStart={() => setAuthState('ready')}
                             onPrompt={handleSend}
@@ -166,7 +233,7 @@ export default function App() {
                             messages={messages}
                             activeTool={activeTool}
                             tokenCount={tokenCount}
-                            model={config.model}
+                            model={config.providers?.[config.provider]?.model}
                             config={config}
                         />
                     )}
@@ -177,6 +244,13 @@ export default function App() {
                         sidebarOpen={sidebarOpen}
                         onToggleSidebar={() => applySidebar(!sidebarOpen)}
                         updateAvailable={updateAvailable}
+                        provider={config.provider}
+                        timelineContext={timelineContext}
+                        timelineContextPending={timelineContextPending}
+                        timelineContextError={timelineContextError}
+                        isAttachingContext={isAttachingContext}
+                        onAttachContext={handleAttachTimelineContext}
+                        onClearContext={handleClearTimelineContext}
                     />
                 </div>
             </div>

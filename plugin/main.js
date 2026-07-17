@@ -5,7 +5,7 @@
 const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const path = require('path');
 const { setupResolveHandlers } = require('./ipc/resolve');
-const { setupClaudeHandlers, cleanupClaude } = require('./ipc/claude');
+const { setupAgentHandlers, cleanupAgent } = require('./ipc/agent');
 const { setupOverlayHandlers } = require('./ipc/overlay');
 const { setupConfigHandlers } = require('./ipc/config');
 const { setupUpdateHandlers } = require('./ipc/updates');
@@ -26,7 +26,7 @@ function createWindow() {
     });
 
     mainWindow.on('close', () => {
-        cleanupClaude();
+        cleanupAgent();
         app.quit();
     });
     mainWindow.loadFile('dist/index.html');
@@ -35,7 +35,7 @@ function createWindow() {
 app.whenReady().then(async () => {
     createWindow();
     setupResolveHandlers(ipcMain);
-    setupClaudeHandlers(ipcMain, mainWindow);
+    setupAgentHandlers(ipcMain, mainWindow);
     setupOverlayHandlers(ipcMain, mainWindow);
     setupConfigHandlers(ipcMain);
     setupUpdateHandlers(ipcMain);

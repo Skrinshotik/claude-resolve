@@ -16,7 +16,7 @@ RENDERER_SRC="$PLUGIN_SRC/renderer"
 # macOS plugins dir intentionally OMITS the "Support/" segment that the
 # Windows/ProgramData path includes — this matches Blackmagic's macOS layout.
 DEST="/Library/Application Support/Blackmagic Design/DaVinci Resolve/Workflow Integration Plugins/com.clauderesolve.plugin"
-INSTALLER_VERSION='0.5.5-beta'
+INSTALLER_VERSION='0.7.0-beta'
 
 # Runtime-dependency readiness tracker. Each dep we can't verify at the end is
 # recorded with the exact fix command the plugin's runtime shows, so installer
@@ -49,6 +49,19 @@ resolve_claude() {
     c="$(command -v claude 2>/dev/null)"
     [ -n "$c" ] && { printf '%s' "$c"; return 0; }
     for c in /usr/local/bin/claude /opt/homebrew/bin/claude "$HOME/.claude/local/claude" "$HOME/.npm-global/bin/claude" "$HOME/.local/bin/claude"; do
+        [ -x "$c" ] && { printf '%s' "$c"; return 0; }
+    done
+    return 1
+}
+
+# Resolve Codex CLI from PATH and common npm/Homebrew/user locations.
+resolve_codex() {
+    local c
+    c="$(zsh -lic 'command -v codex' 2>/dev/null | tr -d '\r')"
+    [ -n "$c" ] && [ -x "$c" ] && { printf '%s' "$c"; return 0; }
+    c="$(command -v codex 2>/dev/null)"
+    [ -n "$c" ] && [ -x "$c" ] && { printf '%s' "$c"; return 0; }
+    for c in /usr/local/bin/codex /opt/homebrew/bin/codex "$HOME/.npm-global/bin/codex" "$HOME/.local/bin/codex"; do
         [ -x "$c" ] && { printf '%s' "$c"; return 0; }
     done
     return 1
@@ -269,8 +282,27 @@ if [ "$(node_major)" -lt 18 ]; then
 fi
 ok "Node.js $(node --version)"
 
-# 3 - Claude Code CLI
-step 3 'Checking Claude Code CLI'
+# 3 - AI provider CLIs
+step 3 'Checking Codex and Claude Code CLIs'
+CODEX_PATH="$(resolve_codex || true)"
+if [ -z "$CODEX_PATH" ]; then
+    warn 'Codex CLI not found - installing via npm...'
+    npm install -g @openai/codex || true
+    hash -r 2>/dev/null || true
+    CODEX_PATH="$(resolve_codex || true)"
+fi
+if [ -n "$CODEX_PATH" ] && "$CODEX_PATH" --version >/dev/null 2>&1; then
+    ok 'Codex CLI ready.'
+else
+    warn 'Codex CLI missing or not runnable. Install it: npm install -g @openai/codex'
+    add_dep_warning 'Codex CLI' 'npm install -g @openai/codex'
+fi
+if [ -n "$CODEX_PATH" ] && "$CODEX_PATH" login status >/dev/null 2>&1; then
+    ok 'Codex is logged in.'
+else
+    warn 'Codex is not logged in yet - run "codex login" in a terminal (or use the plugin login button).'
+fi
+
 CLAUDE_PATH="$(resolve_claude || true)"
 if [ -z "$CLAUDE_PATH" ]; then
     warn 'Claude Code CLI not found - installing via npm...'

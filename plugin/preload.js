@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld('resolveAPI', {
 
     // Timeline
     getCurrentTimeline: () => ipcRenderer.invoke('resolve:getCurrentTimeline'),
+    getTimelineContext: () => ipcRenderer.invoke('resolve:getTimelineContext'),
+    validateTimelineContext: (context) => ipcRenderer.invoke('resolve:validateTimelineContext', context),
 
     // Lifecycle
     cleanup: () => ipcRenderer.invoke('resolve:cleanup')
@@ -33,18 +35,21 @@ contextBridge.exposeInMainWorld('overlayAPI', {
     syncToMediaPool: () => ipcRenderer.invoke('renders:syncToMediaPool')
 });
 
-contextBridge.exposeInMainWorld('claudeAPI', {
-    checkAuth: () => ipcRenderer.invoke('claude:checkAuth'),
-    openLoginTerminal: () => ipcRenderer.invoke('claude:openLoginTerminal'),
-    start: () => ipcRenderer.invoke('claude:start'),
-    restart: () => ipcRenderer.invoke('claude:restart'),
-    sendPrompt: (text) => ipcRenderer.invoke('claude:send', text),
-    abort: () => ipcRenderer.invoke('claude:abort'),
-    onOutput: (callback) => ipcRenderer.on('claude:stdout', (_e, data) => callback(data)),
-    onError: (callback) => ipcRenderer.on('claude:stderr', (_e, data) => callback(data)),
-    onDone: (callback) => ipcRenderer.on('claude:done', (_e, code) => callback(code)),
-    onStatus: (callback) => ipcRenderer.on('claude:status', (_e, data) => callback(data))
-});
+const agentAPI = {
+    checkAuth: (provider) => ipcRenderer.invoke('agent:checkAuth', provider),
+    openLoginTerminal: (provider) => ipcRenderer.invoke('agent:openLoginTerminal', provider),
+    start: () => ipcRenderer.invoke('agent:start'),
+    restart: () => ipcRenderer.invoke('agent:restart'),
+    sendPrompt: (payload) => ipcRenderer.invoke('agent:send', payload),
+    abort: () => ipcRenderer.invoke('agent:abort'),
+    listModels: (provider) => ipcRenderer.invoke('agent:listModels', provider),
+    onOutput: (callback) => ipcRenderer.on('agent:stdout', (_e, data) => callback(data)),
+    onError: (callback) => ipcRenderer.on('agent:stderr', (_e, data) => callback(data)),
+    onDone: (callback) => ipcRenderer.on('agent:done', (_e, code) => callback(code)),
+    onStatus: (callback) => ipcRenderer.on('agent:status', (_e, data) => callback(data))
+};
+
+contextBridge.exposeInMainWorld('agentAPI', agentAPI);
 
 contextBridge.exposeInMainWorld('windowAPI', {
     resize: ({ width, height }) => ipcRenderer.invoke('window:resize', { width, height }),

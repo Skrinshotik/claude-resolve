@@ -7,10 +7,15 @@ const CHIPS = [
     { ico: 'C', title: 'Animate a kinetic caption', hint: '/caption --kinetic' }
 ];
 
-export default function WelcomeScreen({ authState, onAuthStateChange, onStart, onPrompt, onDismiss }) {
+export default function WelcomeScreen({ authState, provider, onAuthStateChange, onStart, onPrompt, onDismiss }) {
+    const providerName = provider === 'codex' ? 'Codex' : 'Claude Code';
+    const installCommand = provider === 'codex'
+        ? 'npm install -g @openai/codex'
+        : 'npm install -g @anthropic-ai/claude-code';
+
     async function handleCheckAgain() {
         onAuthStateChange('checking');
-        const result = await window.claudeAPI.checkAuth();
+        const result = await window.agentAPI.checkAuth(provider);
         onAuthStateChange(result.status);
         if (result.status === 'ready') {
             await onStart();
@@ -21,7 +26,7 @@ export default function WelcomeScreen({ authState, onAuthStateChange, onStart, o
         return (
             <div className="welcome">
                 <div className="w-logo" />
-                <p className="w-sub">Checking Claude Code…</p>
+                <p className="w-sub">Checking {providerName}…</p>
             </div>
         );
     }
@@ -30,9 +35,9 @@ export default function WelcomeScreen({ authState, onAuthStateChange, onStart, o
         return (
             <div className="welcome">
                 <div className="w-logo" />
-                <h2 className="w-title">Claude Code not found</h2>
+                <h2 className="w-title">{providerName} not found</h2>
                 <p className="w-sub">Install it, then check again:</p>
-                <code className="w-code">npm install -g @anthropic-ai/claude-code</code>
+                <code className="w-code">{installCommand}</code>
                 <button className="btn-line" onClick={handleCheckAgain}>Check Again</button>
             </div>
         );
@@ -42,9 +47,9 @@ export default function WelcomeScreen({ authState, onAuthStateChange, onStart, o
         return (
             <div className="welcome">
                 <div className="w-logo" />
-                <h2 className="w-title">Claude Code found</h2>
+                <h2 className="w-title">{providerName} found</h2>
                 <p className="w-sub">Log in from the terminal, then check again.</p>
-                <button className="btn-line primary" onClick={() => window.claudeAPI.openLoginTerminal()}>
+                <button className="btn-line primary" onClick={() => window.agentAPI.openLoginTerminal(provider)}>
                     Open Login in Terminal
                 </button>
                 <button className="btn-line" onClick={handleCheckAgain}>Check Again</button>

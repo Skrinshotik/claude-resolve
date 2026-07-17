@@ -26,10 +26,11 @@ function injectBeforeBodyClose(html, content) {
     return html + content;
 }
 
-const FRAME_PLAY_SCRIPT = `<script>
+function buildFramePlayScript(fps, durationFrames) {
+    return `<script>
 document.addEventListener('DOMContentLoaded',function(){
 if(typeof window.getAnimationDuration!=='function'||typeof window.renderFrame!=='function')return;
-var fps=25,dur=window.getAnimationDuration(),total=Math.ceil(dur*fps);
+var fps=${JSON.stringify(fps)},override=${JSON.stringify(durationFrames || null)},dur=override?override/fps:window.getAnimationDuration(),total=override||Math.ceil(dur*fps);
 var running=true,startTime=null,lastFrame=-1;
 function tick(ts){
 if(!running){startTime=null;requestAnimationFrame(tick);return}
@@ -42,17 +43,22 @@ window.addEventListener('message',function(e){if(e.data==='play')running=true;el
 requestAnimationFrame(tick);
 });
 <\/script>`;
+}
 
 // Realtime mode helper: postMessage duration back to parent so it can schedule
 // the next iframe re-mount and create a perpetual loop.
-const REALTIME_DURATION_HELPER = `<script>
+function buildRealtimeDurationHelper(fps, durationFrames) {
+    return `<script>
 window.addEventListener('load', function() {
   try {
-    var dur = typeof window.getAnimationDuration === 'function' ? window.getAnimationDuration() : 0;
+    var override = ${JSON.stringify(durationFrames || null)};
+    var dur = override ? override / ${JSON.stringify(fps)} :
+      (typeof window.getAnimationDuration === 'function' ? window.getAnimationDuration() : 0);
     if (dur > 0) window.parent.postMessage({ __cr: 'duration', seconds: dur }, '*');
   } catch (_) {}
 });
 <\/script>`;
+}
 
 const REPLAY_BUFFER_MS = 500;
 
@@ -60,7 +66,7 @@ const REPLAY_BUFFER_MS = 500;
 // so vertical/square clips show whole — never cropped. Pure UX cap; tune freely.
 const MAX_PREVIEW_H = 420;
 
-const HTMLPreview = memo(function HTMLPreview({ parsed, width, height }) {
+const HTMLPreview = memo(function HTMLPreview({ parsed, width, height, timelineContext }) {
     const iframeRef = useRef(null);
     const containerRef = useRef(null);
     const [box, setBox] = useState({ w: 0, h: 0, scale: 1 });
@@ -70,6 +76,8 @@ const HTMLPreview = memo(function HTMLPreview({ parsed, width, height }) {
     const [loopDuration, setLoopDuration] = useState(null);
     const [isVisible, setIsVisible] = useState(true);
     const wasOffscreenRef = useRef(false);
+    const previewFps = timelineContext?.fps || 25;
+    const durationFrames = timelineContext?.durationFrames || null;
 
     useEffect(() => {
         if (!bundle) loadBundle().then(setBundle);
@@ -79,7 +87,11 @@ const HTMLPreview = memo(function HTMLPreview({ parsed, width, height }) {
         // Bump on new HTML and on bundle availability so the iframe is
         // re-mounted with the proper srcdoc once the UMDs/fonts arrive.
         if (bundle) setReplayKey(k => k + 1);
-    }, [parsed.html, bundle]);
+    }, [parsed.html, bundle, previewFps, durationFrames]);
+
+    useEffect(() => {
+        setLoopDuration(null);
+    }, [parsed.html, previewFps, durationFrames]);
 
     // Fit-to-contain: the box takes the clip's aspect ratio (from config
     // width/height), bounded by the card width and MAX_PREVIEW_H. The iframe
@@ -156,15 +168,15 @@ const HTMLPreview = memo(function HTMLPreview({ parsed, width, height }) {
         headInjections.push(bundle.fonts);
         if (parsed.mode === 'realtime') {
             headInjections.push(`<script>${bundle.umd}</script>`);
-            headInjections.push(REALTIME_DURATION_HELPER);
+            headInjections.push(buildRealtimeDurationHelper(previewFps, durationFrames));
         }
         html = injectIntoHead(html, headInjections.join(''));
 
         if (parsed.mode !== 'realtime') {
-            html = injectBeforeBodyClose(html, FRAME_PLAY_SCRIPT);
+            html = injectBeforeBodyClose(html, buildFramePlayScript(previewFps, durationFrames));
         }
         return html;
-    }, [parsed, bundle]);
+    }, [parsed, bundle, previewFps, durationFrames]);
 
     function togglePlay() {
         const next = !isPlaying;
@@ -202,6 +214,13 @@ const HTMLPreview = memo(function HTMLPreview({ parsed, width, height }) {
     );
 });
 
-export default function Preview({ parsed, width, height }) {
-    return <HTMLPreview parsed={parsed} width={width || 1920} height={height || 1080} />;
+export default function Preview({ parsed, width, height, timelineContext }) {
+    return (
+        <HTMLPreview
+            parsed={parsed}
+            width={width || 1920}
+            height={height || 1080}
+            timelineContext={timelineContext}
+        />
+    );
 }

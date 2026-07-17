@@ -3,7 +3,7 @@ import Preview from './Preview';
 import StatusIndicator from './StatusIndicator';
 import { Download } from './Icons';
 
-function RenderMovAction({ parsed }) {
+function RenderMovAction({ parsed, timelineContext, config }) {
     const [status, setStatus] = useState(null);
     const [progress, setProgress] = useState(0);
     const [errorMsg, setErrorMsg] = useState('');
@@ -32,7 +32,16 @@ function RenderMovAction({ parsed }) {
         setWarningMsg('');
         try {
             const result = await window.overlayAPI.renderMov({
-                html: parsed.html, name: parsed.name
+                html: parsed.html,
+                name: parsed.name,
+                fps: timelineContext?.fps || config.fps,
+                durationFrames: timelineContext?.durationFrames || null,
+                placement: timelineContext ? {
+                    projectId: timelineContext.projectId,
+                    timelineId: timelineContext.timelineId,
+                    recordFrame: timelineContext.inFrame,
+                    durationFrames: timelineContext.durationFrames
+                } : null
             });
             if (!result.success) {
                 // Render itself failed — file was never produced.
@@ -95,8 +104,9 @@ function RenderMovAction({ parsed }) {
     );
 }
 
-function RenderCard({ parsed, config }) {
+function RenderCard({ parsed, config, timelineContext }) {
     const realtime = parsed.mode === 'realtime';
+    const effectiveFps = timelineContext?.fps || config.fps;
     return (
         <div className="card">
             <div className="card-head">
@@ -105,14 +115,20 @@ function RenderCard({ parsed, config }) {
                     <span className="pulse" />{realtime ? 'Realtime' : 'Frame'}
                 </span>
             </div>
-            <Preview parsed={parsed} width={config.width} height={config.height} />
+            <Preview
+                parsed={parsed}
+                width={config.width}
+                height={config.height}
+                timelineContext={timelineContext}
+            />
             <div className="card-foot">
                 <div className="specs">
                     <span className="spec"><b>{config.width}×{config.height}</b></span>
-                    <span className="spec">{config.fps} fps</span>
+                    <span className="spec">{effectiveFps} fps</span>
+                    {timelineContext && <span className="spec range">{timelineContext.durationFrames}f · IN</span>}
                     <span className="spec alpha">ProRes 4444</span>
                 </div>
-                <RenderMovAction parsed={parsed} />
+                <RenderMovAction parsed={parsed} timelineContext={timelineContext} config={config} />
             </div>
         </div>
     );
@@ -124,6 +140,13 @@ function MessageBubble({ message, activeTool, tokenCount, model, config }) {
             <div className="msg user">
                 <div className="msg-content">
                     <div className="bubble">{message.text}</div>
+                    {message.timelineContext && (
+                        <div className="message-context">
+                            {message.contextAttached ? 'Attached' : 'Active range'} · IN–OUT ·
+                            {' '}{message.timelineContext.durationSeconds.toFixed(1)}s ·
+                            {' '}{message.timelineContext.captionCount} captions
+                        </div>
+                    )}
                 </div>
             </div>
         );
@@ -138,7 +161,7 @@ function MessageBubble({ message, activeTool, tokenCount, model, config }) {
                 {message.isThinking
                     ? <StatusIndicator tool={activeTool} tokens={tokenCount} model={model} />
                     : parsed
-                        ? <RenderCard parsed={parsed} config={config} />
+                        ? <RenderCard parsed={parsed} config={config} timelineContext={message.timelineContext} />
                         : <div className="bubble">{message.text}</div>}
                 {parsed && (
                     <details className="code-toggle">

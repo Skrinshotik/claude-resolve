@@ -32,12 +32,12 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const { spawnSync } = require('child_process');
 const { chromium } = require('playwright');
+const { MAX_DURATION_SEC, resolveFramePlan } = require('./frame-plan');
 
 const RENDERER_DIR = __dirname;
 const VENDOR_DIR = path.join(RENDERER_DIR, 'vendor');
 const FONTS_DIR = path.join(RENDERER_DIR, 'fonts');
 
-const MAX_DURATION_SEC = 30;
 const FONT_READY_TIMEOUT_MS = 5000;
 
 const UMD_FILES = [
@@ -212,14 +212,15 @@ async function renderRealtimePreciseMode(page, args, framesDir, totalFrames) {
 }
 
 function parseArgs(argv) {
-    const args = { fps: 25, width: 1920, height: 1080, output: null, ffmpeg: 'ffmpeg', htmlPath: null };
+    const args = { fps: 25, width: 1920, height: 1080, output: null, ffmpeg: 'ffmpeg', htmlPath: null, durationFrames: null };
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
-        if (a === '--fps') args.fps = parseInt(argv[++i], 10);
+        if (a === '--fps') args.fps = parseFloat(argv[++i]);
         else if (a === '--width') args.width = parseInt(argv[++i], 10);
         else if (a === '--height') args.height = parseInt(argv[++i], 10);
         else if (a === '--output') args.output = argv[++i];
         else if (a === '--ffmpeg') args.ffmpeg = argv[++i];
+        else if (a === '--duration-frames') args.durationFrames = parseInt(argv[++i], 10);
         else if (!args.htmlPath) args.htmlPath = a;
     }
     return args;
@@ -288,25 +289,19 @@ async function main() {
         // Extra settle for font decode + initial paint
         await page.waitForTimeout(200);
 
-        let duration = await page.evaluate('window.getAnimationDuration()');
-        if (typeof duration !== 'number' || !isFinite(duration) || duration <= 0) {
-            fatal(`getAnimationDuration returned invalid value: ${JSON.stringify(duration)}`);
-        }
-
-        let clamped = false;
-        if (duration > MAX_DURATION_SEC) {
-            duration = MAX_DURATION_SEC;
-            clamped = true;
-        }
-
-        const totalFrames = Math.floor(duration * args.fps);
-        if (totalFrames <= 0) {
-            fatal(`Computed 0 frames (duration=${duration}, fps=${args.fps})`);
-        }
+        const pageDuration = args.durationFrames == null
+            ? await page.evaluate('window.getAnimationDuration()')
+            : null;
+        const framePlan = resolveFramePlan({
+            fps: args.fps,
+            pageDuration,
+            durationFrames: args.durationFrames
+        });
+        const { duration, totalFrames } = framePlan;
 
         const mode = await detectMode(page);
         emit({ type: 'mode_detected', mode });
-        if (clamped) {
+        if (framePlan.clamped) {
             emit({ type: 'warning', message: `duration clamped to ${MAX_DURATION_SEC}s` });
         }
 
