@@ -171,7 +171,7 @@ $RendererSrc      = Join-Path $PluginSrc 'renderer'
 # Windows/ProgramData path includes the "Support" segment (the macOS path omits
 # it) — this matches Blackmagic's per-platform layout. Do not "sync" the two.
 $Dest             = Join-Path $env:ProgramData 'Blackmagic Design\DaVinci Resolve\Support\Workflow Integration Plugins\com.clauderesolve.plugin'
-$InstallerVersion = '0.7.0-beta'
+$InstallerVersion = '0.8.0-beta'
 
 # Runtime-dependency readiness tracker. Each dep we can't verify at the end is
 # recorded with the exact fix command the plugin's runtime shows, so the

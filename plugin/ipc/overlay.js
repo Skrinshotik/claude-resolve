@@ -6,6 +6,7 @@ const { shell } = require('electron');
 const { spawn } = require('child_process');
 const { getResolve, getCurrentProject, handleValidateTimelineContext } = require('./resolve');
 const { readConfig } = require('./config');
+const { materializeHtmlAssets } = require('./styles');
 const {
     findExecutable, ENV, PLAYWRIGHT_BROWSERS_PATH,
     RENDER_DIR, THUMBNAIL_DIR,
@@ -163,7 +164,7 @@ async function importToTimeline(movPath, placement = null) {
     }
 }
 
-async function handleRenderMov(_event, { html, name, fps, width, height, placement = null, durationFrames = null }) {
+async function handleRenderMov(_event, { html, name, fps, width, height, placement = null, durationFrames = null, styleId = null }) {
     if (placement) {
         const validation = await handleValidateTimelineContext(null, placement);
         if (!validation.valid) {
@@ -186,6 +187,11 @@ async function handleRenderMov(_event, { html, name, fps, width, height, placeme
     fps = fps || cfg.fps;
     width = width || cfg.width;
     height = height || cfg.height;
+    try {
+        html = materializeHtmlAssets(html, styleId);
+    } catch (error) {
+        return { success: false, error: `Could not load brand style assets: ${error.message}` };
+    }
     const tempDir = path.join(os.tmpdir(), 'claude_resolve_' + Date.now());
     fs.mkdirSync(tempDir, { recursive: true });
     fs.mkdirSync(RENDER_DIR, { recursive: true });

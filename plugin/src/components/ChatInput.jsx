@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from 'react';
-import { Captions, Gear, Send, Stop } from './Icons';
+import { Captions, Folder, Gear, Send, Stop, Sync } from './Icons';
 
 export default function ChatInput({
     onSend,
@@ -14,7 +14,15 @@ export default function ChatInput({
     timelineContextError,
     isAttachingContext,
     onAttachContext,
-    onClearContext
+    onClearContext,
+    styles,
+    selectedStyleId,
+    stylesDirectory,
+    stylesError,
+    isRefreshingStyles,
+    onStyleChange,
+    onRefreshStyles,
+    onOpenStylesFolder
 }) {
     const inputRef = useRef(null);
 
@@ -59,6 +67,36 @@ export default function ChatInput({
 
     return (
         <div className="composer-shell">
+            <div className="style-picker" role="group" aria-label="Brand style">
+                <label className="style-picker-label" htmlFor="brand-style-select">Brand style</label>
+                <select
+                    id="brand-style-select"
+                    className="style-select"
+                    value={selectedStyleId || ''}
+                    onChange={event => onStyleChange(event.target.value)}
+                    disabled={isProcessing}
+                    title={stylesDirectory || 'User style packs'}
+                >
+                    <option value="">No style</option>
+                    {(styles || []).map(style => (
+                        <option key={style.id} value={style.id}>{style.name}</option>
+                    ))}
+                </select>
+                <button
+                    className={'style-tool' + (isRefreshingStyles ? ' spinning' : '')}
+                    onClick={onRefreshStyles}
+                    aria-label="Refresh brand styles"
+                    title="Refresh brand styles"
+                    disabled={isRefreshingStyles}
+                ><Sync /></button>
+                <button
+                    className="style-tool"
+                    onClick={onOpenStylesFolder}
+                    aria-label="Open brand styles folder"
+                    title="Open brand styles folder"
+                ><Folder /></button>
+            </div>
+            {stylesError && <div className="style-error" role="status">{stylesError}</div>}
             {(timelineContext || timelineContextError) && (
                 <div className="context-status" role="status">
                     {timelineContext ? (

@@ -10,6 +10,7 @@ const { setupOverlayHandlers } = require('./ipc/overlay');
 const { setupConfigHandlers } = require('./ipc/config');
 const { setupUpdateHandlers } = require('./ipc/updates');
 const { setupPreviewHandlers } = require('./ipc/preview');
+const { setupStyleHandlers, cleanupStyleWatcher } = require('./ipc/styles');
 
 let mainWindow = null;
 
@@ -40,6 +41,7 @@ app.whenReady().then(async () => {
     setupConfigHandlers(ipcMain);
     setupUpdateHandlers(ipcMain);
     setupPreviewHandlers(ipcMain);
+    setupStyleHandlers(ipcMain, mainWindow, shell);
     ipcMain.handle('window:resize', (_event, { width, height }) => {
         mainWindow.setSize(width, height);
     });
@@ -49,6 +51,7 @@ app.whenReady().then(async () => {
 });
 
 app.on('window-all-closed', () => {
+    cleanupStyleWatcher();
     if (process.platform !== 'darwin') app.quit();
 });
 

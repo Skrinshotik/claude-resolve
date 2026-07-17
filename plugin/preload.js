@@ -68,3 +68,14 @@ contextBridge.exposeInMainWorld('updatesAPI', {
 contextBridge.exposeInMainWorld('previewAPI', {
     getRealtimeBundle: () => ipcRenderer.invoke('preview:getRealtimeBundle')
 });
+
+contextBridge.exposeInMainWorld('styleAPI', {
+    list: () => ipcRenderer.invoke('styles:list'),
+    openFolder: () => ipcRenderer.invoke('styles:openFolder'),
+    materializeHtml: (payload) => ipcRenderer.invoke('styles:materializeHtml', payload),
+    onChanged: (callback) => {
+        const handler = () => callback();
+        ipcRenderer.on('styles:changed', handler);
+        return () => ipcRenderer.removeListener('styles:changed', handler);
+    }
+});

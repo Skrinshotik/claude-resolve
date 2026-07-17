@@ -1,0 +1,39 @@
+<!-- Structural reference, not a mandatory layout. Adapt the copy and data. -->
+<section class="ss-panel">
+  <header class="ss-topline">
+    <span>SUBTITLE / VISUAL INDEX</span>
+    <span class="ss-live">● LIVE</span>
+  </header>
+  <div class="ss-kicker">OUTPUT / SUMMARY</div>
+  <h1><span>СВОДКА</span><strong>ИНФОГРАФИКА</strong></h1>
+  <div class="ss-caption">INFORMATION TAKES FORM</div>
+  <div class="ss-progress" aria-hidden="true">
+    <i></i><i></i><i></i><i></i><i class="active"></i><i></i><i></i><i></i>
+  </div>
+  <div class="ss-wave" aria-hidden="true">
+    <b style="--h:.45"></b><b style="--h:.72"></b><b style="--h:.58"></b>
+    <b style="--h:.9"></b><b style="--h:.63"></b><b style="--h:.78"></b>
+  </div>
+  <footer><span>CUE INDEX<br><strong>06</strong></span><span>SYNC STATE<br><strong>BUILT</strong></span></footer>
+</section>
+
+<style>
+  .ss-panel { position:absolute; right:6%; top:12%; width:31%; height:76%; padding:3.2%; box-sizing:border-box; color:var(--ss-cream); background:var(--ss-panel); border:2px solid #66756f; font-family:"JetBrains Mono",monospace; }
+  .ss-panel::before { content:""; position:absolute; inset:0 auto auto 0; width:100%; height:8px; background:var(--ss-coral); }
+  .ss-topline,.ss-panel footer { display:flex; justify-content:space-between; color:var(--ss-muted); font-size:20px; letter-spacing:.1em; }
+  .ss-live,.ss-panel footer strong { color:var(--ss-coral); }
+  .ss-kicker { margin-top:14%; color:var(--ss-muted); font-size:20px; letter-spacing:.14em; }
+  .ss-panel h1 { margin:5% 0 2%; font-family:"Bricolage Grotesque",sans-serif; font-size:76px; line-height:.82; letter-spacing:-.045em; }
+  .ss-panel h1 span,.ss-panel h1 strong { display:block; }
+  .ss-panel h1 strong { color:var(--ss-coral); }
+  .ss-caption { color:var(--ss-muted); font-size:17px; letter-spacing:.12em; }
+  .ss-progress { display:flex; gap:8px; margin-top:9%; border-top:2px solid var(--ss-coral); padding-top:18px; }
+  .ss-progress i { height:18px; flex:1; background:var(--ss-grid); }
+  .ss-progress i.active { background:var(--ss-mint); }
+  .ss-wave { height:22%; display:flex; align-items:end; gap:8px; margin:10% 0; border-bottom:2px solid var(--ss-grid); }
+  .ss-wave b { flex:1; height:calc(var(--h) * 100%); background:var(--ss-mint); }
+  .ss-wave b:nth-child(3n) { background:var(--ss-coral); }
+  .ss-wave b:nth-child(4n) { background:var(--ss-yellow); }
+  .ss-panel footer { margin-top:auto; }
+  .ss-panel footer strong { font-family:"Bricolage Grotesque",sans-serif; font-size:42px; letter-spacing:-.03em; }
+</style>

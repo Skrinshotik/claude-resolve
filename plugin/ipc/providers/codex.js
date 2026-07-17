@@ -267,7 +267,7 @@ async function ensureServer() {
         clientInfo: {
             name: 'claude-resolve',
             title: 'Claude Resolve',
-            version: '0.7.0'
+            version: '0.8.0'
         }
     });
     notify('initialized');
@@ -306,14 +306,22 @@ You do not need to inspect files, edit files, run shell commands, browse the web
     if (!threadId) throw new Error('Codex App Server did not return a thread id.');
 }
 
-async function send(_event, text) {
+function buildCodexInput(payload) {
+    const normalized = typeof payload === 'string' ? { text: payload, images: [] } : payload;
+    return [
+        { type: 'text', text: String(normalized?.text || '') },
+        ...(normalized?.images || []).map(imagePath => ({ type: 'localImage', path: imagePath }))
+    ];
+}
+
+async function send(_event, payload) {
     try {
         lastErrorMessage = null;
         await start();
         const providerConfig = readConfig().providers.codex;
         const params = {
             threadId,
-            input: [{ type: 'text', text }],
+            input: buildCodexInput(payload),
             model: providerConfig.model
         };
         if (providerConfig.effort && providerConfig.effort !== 'auto') {
@@ -430,5 +438,6 @@ module.exports = {
     mergeCodexCatalog,
     RECOMMENDED_MODELS,
     CODEX_EFFORTS,
-    makeIsolationConfig
+    makeIsolationConfig,
+    buildCodexInput
 };

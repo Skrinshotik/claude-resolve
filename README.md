@@ -1,4 +1,4 @@
-# Claude Resolve (v0.7.0-beta)
+# Claude Resolve (v0.8.0-beta)
 
 **AI Motion Graphics Generator for DaVinci Resolve Studio**
 *by Oleg Kupshukov*
@@ -41,10 +41,26 @@ The installer checks for DaVinci Resolve and Node.js, installs the provider CLIs
 1. Open the plugin in DaVinci Resolve
 2. Type a prompt describing the motion graphic you want. Press **Shift+Enter** for a new line and **Enter** to send.
 3. Optional: set timeline In/Out points and click the captions button beside the prompt to attach that range and its first enabled subtitle track.
-4. Preview the result in the built-in player.
-5. Click **Render .mov** to render it and import it to your timeline.
+4. Choose a **Brand style** above the composer. The list updates from your local style-packs folder; use the folder button to open it.
+5. Preview the result in the built-in player.
+6. Click **Render .mov** to render it and import it to your timeline.
 
 Attached timeline context is sent once, then remains the active duration and placement for follow-up revisions until you clear it. The selected range must be 30 seconds or shorter. If it contains no subtitle items, the range still works and the plugin shows a warning.
+
+The selected brand style also remains active for revisions. Its full instructions and reference images are sent only when the style is first selected or its files change; follow-ups reuse the same style without duplicating the whole pack.
+
+## Brand style packs
+
+Brand styles live in a user-editable folder and appear automatically in the dropdown:
+
+- Windows: `%APPDATA%\Blackmagic Design\DaVinci Resolve\Claude Resolve\styles`
+- macOS: `~/Library/Application Support/Blackmagic Design/DaVinci Resolve/Claude Resolve/styles`
+
+Each subfolder is one pack with a required `style.json`. It can contain separate Markdown instructions, CSS tokens, JavaScript motion helpers, HTML/SVG examples, raster images under `references/`, and reusable files under `assets/` or `fonts/`. Reference images are attached visually to Codex or Claude; output assets are exposed through safe `style-asset://...` URLs and embedded into both preview and final render by the plugin.
+
+The bundled **Subtitle Systems** starter pack is based on the technical `Subtitle Infographic` look: near-black instrument panels, coral headlines, mint/yellow data, Bricolage Grotesque + JetBrains Mono, and deliberate readable motion. It explicitly avoids flicker and half-second throwaway slides. Bundled packs are copied only when missing, so editing your local copy is safe across plugin updates.
+
+See [docs/STYLE_PACKS.md](docs/STYLE_PACKS.md) for the package format, limits, and a copyable example.
 
 ## How it works
 
@@ -62,6 +78,7 @@ Open the sidebar (gear icon) to configure:
 - **FPS**: 24, 25, 30, or 60
 - **Resolution**: 1920×1080, 3840×2160, 1080×1920, 1080×1350, or 1080×1080
 - **Assets**: Manage rendered .mov files (sync to Media Pool, delete)
+- **Brand style**: persistent local preset selected above the composer
 
 ## Bundled Fonts
 
@@ -74,6 +91,7 @@ The plugin ships with a curated set of fonts so generated animations look consis
 ## Known Limitations
 
 - Timeline subtitle context requires Resolve Studio 21 scripting APIs; it reads existing subtitles and does not create them automatically
+- Claude reference-image transport is implemented with Claude's stream-JSON image blocks but needs a logged-in Claude CLI for live verification; Codex local-image attachment is live-verified against the installed CLI schema
 - Complex prompts can be slower at higher reasoning-effort levels
 - The plugin spawns the selected provider CLI as a subprocess — first response may take a few seconds to warm up
 - This is a beta — expect rough edges; please report issues on GitHub or Discord
@@ -112,7 +130,8 @@ Run `codex login` in a terminal (or use the plugin's login button) and complete 
 
 ## Links
 
-- [GitHub](https://github.com/olegkupshukov/claude-resolve)
+- [This Codex + brand-styles fork](https://github.com/Skrinshotik/claude-resolve)
+- [Original upstream project](https://github.com/olegkupshukov/claude-resolve)
 - [Discord](https://discord.gg/95YrCyMgsK)
 - [Instagram](https://instagram.com/olegkupshukov)
 

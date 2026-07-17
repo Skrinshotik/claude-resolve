@@ -16,7 +16,7 @@ RENDERER_SRC="$PLUGIN_SRC/renderer"
 # macOS plugins dir intentionally OMITS the "Support/" segment that the
 # Windows/ProgramData path includes — this matches Blackmagic's macOS layout.
 DEST="/Library/Application Support/Blackmagic Design/DaVinci Resolve/Workflow Integration Plugins/com.clauderesolve.plugin"
-INSTALLER_VERSION='0.7.0-beta'
+INSTALLER_VERSION='0.8.0-beta'
 
 # Runtime-dependency readiness tracker. Each dep we can't verify at the end is
 # recorded with the exact fix command the plugin's runtime shows, so installer

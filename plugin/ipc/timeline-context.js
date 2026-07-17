@@ -154,10 +154,12 @@ function buildTimelineContext({
 }
 
 function normalizePromptPayload(payload) {
-    if (typeof payload === 'string') return { text: payload, timelineContext: null };
+    if (typeof payload === 'string') return { text: payload, timelineContext: null, styleId: null, includeStyleContext: true };
     return {
         text: String(payload?.text || ''),
-        timelineContext: payload?.timelineContext || null
+        timelineContext: payload?.timelineContext || null,
+        styleId: typeof payload?.styleId === 'string' && payload.styleId ? payload.styleId : null,
+        includeStyleContext: payload?.includeStyleContext !== false
     };
 }
 

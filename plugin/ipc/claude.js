@@ -1,4 +1,5 @@
 const { spawn, exec, execSync } = require('child_process');
+const fs = require('fs');
 const path = require('path');
 const { handleGetProjectName, handleGetCurrentPage, handleGetCurrentTimeline } = require('./resolve');
 const { readConfig } = require('./config');
@@ -222,7 +223,7 @@ Commit to ONE bold aesthetic per generation. Read the user's prompt carefully an
 - \`"Fraunces"\` — variable serif, editorial / refined / cinematic / luxury feel
 - \`"JetBrains Mono"\` — monospace, technical / data / code aesthetic
 
-These are the only fonts you can rely on. System fonts and Google Fonts \`<link>\` imports are unreliable in this pipeline.
+These bundled fonts are always reliable. A selected style pack may also provide exact \`style-asset://...\` font URLs; those listed assets are reliable because the host embeds them for preview and render. System fonts and network font imports remain unreliable.
 
 **Avoid generic AI aesthetic:**
 - Overused fonts: Inter, Roboto, Arial, Helvetica, system defaults — not available anyway
@@ -231,7 +232,7 @@ These are the only fonts you can rely on. System fonts and Google Fonts \`<link>
 - Glow, drop-shadow, or text-shadow on text without a clear aesthetic reason
 - Cookie-cutter layouts: three-card grids, symmetrical splits
 
-Vary between generations. Never converge on the same fonts, colors, or layouts. If the user iterates ("make it different") — go further from the previous output, don't tweak it.
+Without a selected style pack, vary between unrelated generations. With a style pack, brand consistency wins: preserve its fonts, palette, stroke language and motion character across generations while adapting the information layout. If the user explicitly asks to leave or replace that style, follow the request.
 
 Match implementation complexity to the aesthetic vision. Minimalist designs need restraint and precise typography. Maximalist designs need elaborate motion and dense composition.
 </aesthetic_direction>
@@ -462,12 +463,40 @@ function handleRestart() {
     }
 }
 
-async function handleClaudeSend(_event, text) {
+function imageMimeType(filePath) {
+    const ext = path.extname(filePath).toLowerCase();
+    return ({
+        '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+        '.webp': 'image/webp', '.gif': 'image/gif'
+    })[ext] || null;
+}
+
+function buildClaudeContent(payload) {
+    if (typeof payload === 'string') return payload;
+    const images = Array.isArray(payload?.images) ? payload.images : [];
+    if (!images.length) return String(payload?.text || '');
+    const content = [{ type: 'text', text: String(payload?.text || '') }];
+    for (const imagePath of images) {
+        const mediaType = imageMimeType(imagePath);
+        if (!mediaType) continue;
+        content.push({
+            type: 'image',
+            source: {
+                type: 'base64',
+                media_type: mediaType,
+                data: fs.readFileSync(imagePath).toString('base64')
+            }
+        });
+    }
+    return content;
+}
+
+async function handleClaudeSend(_event, payload) {
     if (!claudeProcess) {
         spawnClaude();
         await sendContextMessage();
     }
-    const msg = JSON.stringify({ type: 'user', message: { role: 'user', content: text } });
+    const msg = JSON.stringify({ type: 'user', message: { role: 'user', content: buildClaudeContent(payload) } });
     claudeProcess.stdin.write(msg + '\n');
 }
 
@@ -554,5 +583,6 @@ module.exports = {
     listModels,
     buildSystemPrompt,
     setupClaudeHandlers,
-    cleanupClaude
+    cleanupClaude,
+    buildClaudeContent
 };

@@ -28,6 +28,7 @@ export default function App() {
             codex: { model: 'gpt-5.6-sol', effort: 'medium' },
             claude: { model: 'sonnet', effort: 'auto' }
         },
+        styleId: 'subtitle-systems',
         fps: 25,
         width: 1920,
         height: 1080
@@ -42,7 +43,26 @@ export default function App() {
     const [timelineContextPending, setTimelineContextPending] = useState(false);
     const [timelineContextError, setTimelineContextError] = useState('');
     const [isAttachingContext, setIsAttachingContext] = useState(false);
+    const [styles, setStyles] = useState([]);
+    const [stylesDirectory, setStylesDirectory] = useState('');
+    const [stylesError, setStylesError] = useState('');
+    const [isRefreshingStyles, setIsRefreshingStyles] = useState(false);
     const nextId = useRef(0);
+    const lastSentStyleRef = useRef(null);
+
+    async function refreshStyles() {
+        setIsRefreshingStyles(true);
+        try {
+            const result = await window.styleAPI.list();
+            setStyles(result.styles || []);
+            setStylesDirectory(result.directory || '');
+            setStylesError((result.warnings || []).join(' · '));
+        } catch (error) {
+            setStylesError(String(error?.message || error || 'Could not scan style packs.'));
+        } finally {
+            setIsRefreshingStyles(false);
+        }
+    }
 
     useEffect(() => {
         function appendToLast(data) {
@@ -97,6 +117,8 @@ export default function App() {
         });
 
         window.overlayAPI.syncToMediaPool().catch(() => {});
+        refreshStyles();
+        const unsubscribeStyles = window.styleAPI.onChanged(refreshStyles);
         window.configAPI.get().then(async storedConfig => {
             setConfig(storedConfig);
             const [auth, catalog] = await Promise.all([
@@ -115,17 +137,31 @@ export default function App() {
             window.resolveAPI.cleanup();
         }
         window.addEventListener('beforeunload', handleUnload);
-        return () => window.removeEventListener('beforeunload', handleUnload);
+        return () => {
+            unsubscribeStyles?.();
+            window.removeEventListener('beforeunload', handleUnload);
+        };
     }, []);
 
     function handleSend(text) {
         setWelcomed(false);
         const contextForTurn = timelineContextPending ? timelineContext : null;
+        const selectedStyle = styles.find(style => style.id === config.styleId) || null;
+        const styleKey = selectedStyle ? `${selectedStyle.id}:${selectedStyle.revision}` : null;
+        const includeStyleContext = Boolean(styleKey && styleKey !== lastSentStyleRef.current);
         const userId = nextId.current++;
         const assistantId = nextId.current++;
         setMessages(prev => [
             ...prev,
-            { id: userId, type: 'user', text, timelineContext, contextAttached: !!contextForTurn },
+            {
+                id: userId,
+                type: 'user',
+                text,
+                timelineContext,
+                contextAttached: !!contextForTurn,
+                style: selectedStyle ? { id: selectedStyle.id, name: selectedStyle.name } : null,
+                styleContextAttached: includeStyleContext
+            },
             {
                 id: assistantId,
                 type: 'assistant',
@@ -133,7 +169,8 @@ export default function App() {
                 isThinking: true,
                 isError: false,
                 parsed: null,
-                timelineContext
+                timelineContext,
+                styleId: selectedStyle?.id || null
             }
         ]);
         setTimelineContextPending(false);
@@ -141,7 +178,13 @@ export default function App() {
         setIsProcessing(true);
         setActiveTool(null);
         setTokenCount(0);
-        window.agentAPI.sendPrompt({ text, timelineContext: contextForTurn });
+        lastSentStyleRef.current = styleKey;
+        window.agentAPI.sendPrompt({
+            text,
+            timelineContext: contextForTurn,
+            styleId: selectedStyle?.id || null,
+            includeStyleContext
+        });
     }
 
     function handleStop() {
@@ -195,7 +238,20 @@ export default function App() {
             setActiveTool(null);
             window.agentAPI.restart();
         }
+        if (needsRestart) lastSentStyleRef.current = null;
         if (needsRestart) handleClearTimelineContext();
+    }
+
+    async function handleStyleChange(styleId) {
+        lastSentStyleRef.current = null;
+        setStylesError('');
+        const updated = await window.configAPI.set({ styleId });
+        setConfig(updated);
+    }
+
+    async function handleOpenStylesFolder() {
+        const result = await window.styleAPI.openFolder();
+        if (!result?.success) setStylesError(result?.error || 'Could not open the style folder.');
     }
 
     // Sidebar closed → narrow window; open → wide window.
@@ -251,6 +307,14 @@ export default function App() {
                         isAttachingContext={isAttachingContext}
                         onAttachContext={handleAttachTimelineContext}
                         onClearContext={handleClearTimelineContext}
+                        styles={styles}
+                        selectedStyleId={config.styleId || ''}
+                        stylesDirectory={stylesDirectory}
+                        stylesError={stylesError}
+                        isRefreshingStyles={isRefreshingStyles}
+                        onStyleChange={handleStyleChange}
+                        onRefreshStyles={refreshStyles}
+                        onOpenStylesFolder={handleOpenStylesFolder}
                     />
                 </div>
             </div>

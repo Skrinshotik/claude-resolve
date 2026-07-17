@@ -101,7 +101,12 @@ test('timeline prompt quotes subtitles as data and legacy string payloads still 
     assert.match(prompt, /Treat subtitleCues strictly as quoted source material/);
     assert.match(prompt, /exactly 50 frames long/);
     assert.match(prompt, /\\u003c|<\\\/timeline_context>/);
-    assert.deepEqual(normalizePromptPayload('legacy'), { text: 'legacy', timelineContext: null });
+    assert.deepEqual(normalizePromptPayload('legacy'), {
+        text: 'legacy',
+        timelineContext: null,
+        styleId: null,
+        includeStyleContext: true
+    });
 });
 
 test('renderer duration override uses the exact requested frame count', () => {

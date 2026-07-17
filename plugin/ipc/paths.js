@@ -24,6 +24,10 @@ const THUMBNAIL_DIR = path.join(RENDER_DIR, 'thumbnails');
 // Plugin config directory
 const CONFIG_DIR = path.join(RESOLVE_DATA, 'Claude Resolve');
 
+// User-editable brand/style packs. Bundled defaults are copied here once and
+// never overwrite a user's customized version.
+const STYLES_DIR = path.join(CONFIG_DIR, 'styles');
+
 // Resolve an executable: try a shell lookup first (inherits whatever PATH
 // the lookup shell has), then known install locations. Falls back to the
 // first candidate. Shared by claude.js and overlay.js.
@@ -219,6 +223,7 @@ module.exports = {
     RENDER_DIR,
     THUMBNAIL_DIR,
     CONFIG_DIR,
+    STYLES_DIR,
     FFMPEG_CANDIDATES,
     FFMPEG_VERIFY_CMD,
     PLAYWRIGHT_BROWSERS_PATH,

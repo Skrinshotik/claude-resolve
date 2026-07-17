@@ -1,0 +1,13 @@
+{
+  "id": "subtitle-systems",
+  "name": "Subtitle Systems",
+  "version": "1.0.0",
+  "description": "Technical broadcast infographics with dark instrument panels, coral headlines, mint data and deliberate readable motion.",
+  "promptFiles": [
+    "STYLE.md",
+    "tokens.css",
+    "motion.js",
+    "examples.html",
+    "reference.svg"
+  ]
+}

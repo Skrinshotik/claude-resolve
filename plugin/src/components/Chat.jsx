@@ -3,7 +3,7 @@ import Preview from './Preview';
 import StatusIndicator from './StatusIndicator';
 import { Download } from './Icons';
 
-function RenderMovAction({ parsed, timelineContext, config }) {
+function RenderMovAction({ parsed, timelineContext, config, styleId }) {
     const [status, setStatus] = useState(null);
     const [progress, setProgress] = useState(0);
     const [errorMsg, setErrorMsg] = useState('');
@@ -41,7 +41,8 @@ function RenderMovAction({ parsed, timelineContext, config }) {
                     timelineId: timelineContext.timelineId,
                     recordFrame: timelineContext.inFrame,
                     durationFrames: timelineContext.durationFrames
-                } : null
+                } : null,
+                styleId
             });
             if (!result.success) {
                 // Render itself failed — file was never produced.
@@ -104,7 +105,7 @@ function RenderMovAction({ parsed, timelineContext, config }) {
     );
 }
 
-function RenderCard({ parsed, config, timelineContext }) {
+function RenderCard({ parsed, config, timelineContext, styleId }) {
     const realtime = parsed.mode === 'realtime';
     const effectiveFps = timelineContext?.fps || config.fps;
     return (
@@ -120,6 +121,7 @@ function RenderCard({ parsed, config, timelineContext }) {
                 width={config.width}
                 height={config.height}
                 timelineContext={timelineContext}
+                styleId={styleId}
             />
             <div className="card-foot">
                 <div className="specs">
@@ -128,7 +130,7 @@ function RenderCard({ parsed, config, timelineContext }) {
                     {timelineContext && <span className="spec range">{timelineContext.durationFrames}f · IN</span>}
                     <span className="spec alpha">ProRes 4444</span>
                 </div>
-                <RenderMovAction parsed={parsed} timelineContext={timelineContext} config={config} />
+                <RenderMovAction parsed={parsed} timelineContext={timelineContext} config={config} styleId={styleId} />
             </div>
         </div>
     );
@@ -147,6 +149,11 @@ function MessageBubble({ message, activeTool, tokenCount, model, config }) {
                             {' '}{message.timelineContext.captionCount} captions
                         </div>
                     )}
+                    {message.style && (
+                        <div className="message-style">
+                            {message.styleContextAttached ? 'Style attached' : 'Active style'} · {message.style.name}
+                        </div>
+                    )}
                 </div>
             </div>
         );
@@ -161,7 +168,7 @@ function MessageBubble({ message, activeTool, tokenCount, model, config }) {
                 {message.isThinking
                     ? <StatusIndicator tool={activeTool} tokens={tokenCount} model={model} />
                     : parsed
-                        ? <RenderCard parsed={parsed} config={config} timelineContext={message.timelineContext} />
+                        ? <RenderCard parsed={parsed} config={config} timelineContext={message.timelineContext} styleId={message.styleId} />
                         : <div className="bubble">{message.text}</div>}
                 {parsed && (
                     <details className="code-toggle">

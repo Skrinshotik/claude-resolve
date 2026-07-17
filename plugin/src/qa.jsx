@@ -6,6 +6,7 @@ let config = {
         codex: { model: 'gpt-5.6-sol', effort: 'medium', sandbox: 'read-only' },
         claude: { model: 'sonnet', effort: 'auto' }
     },
+    styleId: 'subtitle-systems',
     fps: 25,
     width: 1920,
     height: 1080
@@ -82,7 +83,30 @@ window.overlayAPI = {
     onRenderProgress: () => () => {}
 };
 const qaAgentListeners = { output: null, error: null, done: null, status: null };
-window.__qa = { sentPrompts: [] };
+const qaStyles = [
+    {
+        id: 'subtitle-systems',
+        name: 'Subtitle Systems',
+        version: '1.0.0',
+        revision: 'qa-revision-1',
+        description: 'Technical broadcast system',
+        referenceCount: 1,
+        assetCount: 1,
+        warnings: []
+    },
+    {
+        id: 'playful-pop',
+        name: 'Playful Pop',
+        version: '1.0.0',
+        revision: 'qa-revision-2',
+        description: 'Bright playful system',
+        referenceCount: 0,
+        assetCount: 0,
+        warnings: []
+    }
+];
+let qaStyleChanged = null;
+window.__qa = { sentPrompts: [], styleScans: 0, openedStylesFolder: false, materialized: [] };
 document.documentElement.dataset.qaSentPrompts = '[]';
 window.agentAPI = {
     checkAuth: async provider => ({ provider, status: 'ready' }),
@@ -108,7 +132,26 @@ window.configAPI = {
     get: async () => config,
     set: async partial => mergeConfig(partial)
 };
-window.updatesAPI = { check: async () => ({ current: '0.7.0-beta', hasUpdate: false }) };
+window.styleAPI = {
+    list: async () => {
+        window.__qa.styleScans += 1;
+        return { directory: 'C:\\QA\\styles', styles: qaStyles, warnings: [] };
+    },
+    openFolder: async () => {
+        window.__qa.openedStylesFolder = true;
+        return { success: true, path: 'C:\\QA\\styles' };
+    },
+    materializeHtml: async payload => {
+        window.__qa.materialized.push(payload);
+        return { html: payload.html.replaceAll('style-asset://subtitle-systems/assets/mark.svg', 'data:image/svg+xml;base64,PHN2Zy8+') };
+    },
+    onChanged: callback => {
+        qaStyleChanged = callback;
+        return () => { qaStyleChanged = null; };
+    }
+};
+window.__qa.triggerStyleChange = () => qaStyleChanged?.();
+window.updatesAPI = { check: async () => ({ current: '0.8.0-beta', hasUpdate: false }) };
 window.windowAPI = { resize: async () => {}, openExternal: () => {} };
 window.previewAPI = { getRealtimeBundle: async () => ({}) };
 

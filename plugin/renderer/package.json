@@ -1,6 +1,6 @@
 {
   "name": "claude-resolve-renderer",
-  "version": "0.7.0-beta",
+  "version": "0.8.0-beta",
   "description": "Playwright .mov renderer for the Claude Resolve plugin",
   "private": true,
   "main": "render.js",

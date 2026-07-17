@@ -66,7 +66,7 @@ const REPLAY_BUFFER_MS = 500;
 // so vertical/square clips show whole — never cropped. Pure UX cap; tune freely.
 const MAX_PREVIEW_H = 420;
 
-const HTMLPreview = memo(function HTMLPreview({ parsed, width, height, timelineContext }) {
+const HTMLPreview = memo(function HTMLPreview({ parsed, width, height, timelineContext, styleId }) {
     const iframeRef = useRef(null);
     const containerRef = useRef(null);
     const [box, setBox] = useState({ w: 0, h: 0, scale: 1 });
@@ -75,9 +75,23 @@ const HTMLPreview = memo(function HTMLPreview({ parsed, width, height, timelineC
     const [replayKey, setReplayKey] = useState(0);
     const [loopDuration, setLoopDuration] = useState(null);
     const [isVisible, setIsVisible] = useState(true);
+    const [materializedHtml, setMaterializedHtml] = useState(styleId ? null : parsed.html);
     const wasOffscreenRef = useRef(false);
     const previewFps = timelineContext?.fps || 25;
     const durationFrames = timelineContext?.durationFrames || null;
+
+    useEffect(() => {
+        let cancelled = false;
+        if (!styleId) {
+            setMaterializedHtml(parsed.html);
+            return () => { cancelled = true; };
+        }
+        setMaterializedHtml(null);
+        window.styleAPI.materializeHtml({ html: parsed.html, styleId })
+            .then(result => { if (!cancelled) setMaterializedHtml(result?.html || parsed.html); })
+            .catch(() => { if (!cancelled) setMaterializedHtml(parsed.html); });
+        return () => { cancelled = true; };
+    }, [parsed.html, styleId]);
 
     useEffect(() => {
         if (!bundle) loadBundle().then(setBundle);
@@ -87,7 +101,7 @@ const HTMLPreview = memo(function HTMLPreview({ parsed, width, height, timelineC
         // Bump on new HTML and on bundle availability so the iframe is
         // re-mounted with the proper srcdoc once the UMDs/fonts arrive.
         if (bundle) setReplayKey(k => k + 1);
-    }, [parsed.html, bundle, previewFps, durationFrames]);
+    }, [materializedHtml, bundle, previewFps, durationFrames]);
 
     useEffect(() => {
         setLoopDuration(null);
@@ -163,7 +177,7 @@ const HTMLPreview = memo(function HTMLPreview({ parsed, width, height, timelineC
     const srcdoc = useMemo(() => {
         if (!bundle) return '<!DOCTYPE html><html><body style="margin:0;background:#000"></body></html>';
 
-        let html = parsed.html;
+        let html = materializedHtml || '<!DOCTYPE html><html><body style="margin:0;background:#000"></body></html>';
         const headInjections = [];
         headInjections.push(bundle.fonts);
         if (parsed.mode === 'realtime') {
@@ -176,7 +190,7 @@ const HTMLPreview = memo(function HTMLPreview({ parsed, width, height, timelineC
             html = injectBeforeBodyClose(html, buildFramePlayScript(previewFps, durationFrames));
         }
         return html;
-    }, [parsed, bundle, previewFps, durationFrames]);
+    }, [parsed, materializedHtml, bundle, previewFps, durationFrames]);
 
     function togglePlay() {
         const next = !isPlaying;
@@ -214,13 +228,14 @@ const HTMLPreview = memo(function HTMLPreview({ parsed, width, height, timelineC
     );
 });
 
-export default function Preview({ parsed, width, height, timelineContext }) {
+export default function Preview({ parsed, width, height, timelineContext, styleId }) {
     return (
         <HTMLPreview
             parsed={parsed}
             width={width || 1920}
             height={height || 1080}
             timelineContext={timelineContext}
+            styleId={styleId}
         />
     );
 }

@@ -9,6 +9,7 @@ const DEFAULTS = {
         codex: { model: 'gpt-5.6-sol', effort: 'medium', sandbox: 'read-only' },
         claude: { model: 'sonnet', effort: 'auto' }
     },
+    styleId: 'subtitle-systems',
     fps: 25,
     width: 1920,
     height: 1080
@@ -23,6 +24,7 @@ function mergeConfig(raw = {}) {
         ...DEFAULTS,
         ...raw,
         provider: raw.provider === 'claude' ? 'claude' : 'codex',
+        styleId: typeof raw.styleId === 'string' ? raw.styleId : DEFAULTS.styleId,
         providers: {
             codex: {
                 ...DEFAULTS.providers.codex,
