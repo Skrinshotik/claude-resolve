@@ -24,6 +24,7 @@ const MAX_TEXT_TOTAL_BYTES = 256 * 1024;
 const MAX_REFERENCE_IMAGES = 5;
 const MAX_REFERENCE_IMAGE_BYTES = 8 * 1024 * 1024;
 const MAX_ASSET_TOTAL_BYTES = 20 * 1024 * 1024;
+const MAX_STYLE_INHERITANCE_DEPTH = 8;
 
 function normalizedRelative(relativePath) {
     return String(relativePath || '').replace(/\\/g, '/').replace(/^\.\//, '');
@@ -57,7 +58,79 @@ function copyDirectoryIfMissing(sourceRoot, targetRoot) {
         const target = path.join(targetRoot, entry.name);
         if (!fs.existsSync(target)) {
             fs.cpSync(path.join(sourceRoot, entry.name), target, { recursive: true, errorOnExist: true });
+        } else {
+            upgradeBundledStyle(path.join(sourceRoot, entry.name), target);
         }
+    }
+}
+
+function fileSha256(filePath) {
+    return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
+}
+
+function upgradeBundledStyle(sourceDir, targetDir) {
+    const updatePath = path.join(sourceDir, '.bundled-update.json');
+    if (!fs.existsSync(updatePath)) return false;
+    try {
+        // Reject a pack root that is itself a symlink/junction before reading
+        // through it. Otherwise an apparently local managed upgrade could
+        // follow a reparse point outside the styles directory.
+        if (!safeStat(sourceDir).isDirectory() || !safeStat(targetDir).isDirectory()) return false;
+        const update = JSON.parse(fs.readFileSync(updatePath, 'utf8'));
+        const targetManifest = readManifest(targetDir);
+        const rule = (update.upgrades || []).find(candidate => candidate.fromVersion === targetManifest.version);
+        if (!rule || !rule.checksums || !Array.isArray(rule.copyFiles)) return false;
+        const matchesUnmodifiedRelease = Object.entries(rule.checksums).every(([relativePath, checksum]) => {
+            const target = resolveContained(targetDir, relativePath).resolved;
+            return fs.existsSync(target) && safeStat(target).isFile() && fileSha256(target) === checksum;
+        });
+        if (!matchesUnmodifiedRelease) return false;
+        const copyPlan = rule.copyFiles.map(relativePath => {
+            const source = resolveContained(sourceDir, relativePath).resolved;
+            const target = resolveContained(targetDir, relativePath).resolved;
+            if (!safeStat(source).isFile()) throw new Error(`Bundled update source is not a file: ${relativePath}`);
+            if (fs.existsSync(target) && !Object.prototype.hasOwnProperty.call(rule.checksums, relativePath)) {
+                throw new Error(`Bundled update would overwrite an unverified user file: ${relativePath}`);
+            }
+            return { relativePath, source };
+        });
+
+        const parentDir = path.dirname(targetDir);
+        const baseName = path.basename(targetDir);
+        const nonce = `${process.pid}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+        const stagingDir = path.join(parentDir, `.${baseName}.upgrade-${nonce}`);
+        const backupDir = path.join(parentDir, `.${baseName}.backup-${nonce}`);
+        try {
+            fs.cpSync(targetDir, stagingDir, { recursive: true, errorOnExist: true });
+            const manifestEntry = copyPlan.find(entry => normalizedRelative(entry.relativePath) === 'style.json');
+            const contentEntries = copyPlan.filter(entry => entry !== manifestEntry);
+            for (const entry of [...contentEntries, ...(manifestEntry ? [manifestEntry] : [])]) {
+                const stagedTarget = resolveContained(stagingDir, entry.relativePath).resolved;
+                fs.mkdirSync(path.dirname(stagedTarget), { recursive: true });
+                fs.copyFileSync(entry.source, stagedTarget);
+            }
+            readManifest(stagingDir);
+            fs.renameSync(targetDir, backupDir);
+            try {
+                fs.renameSync(stagingDir, targetDir);
+            } catch (error) {
+                fs.renameSync(backupDir, targetDir);
+                throw error;
+            }
+            fs.rmSync(backupDir, { recursive: true, force: true });
+        } catch (error) {
+            fs.rmSync(stagingDir, { recursive: true, force: true });
+            if (fs.existsSync(backupDir) && !fs.existsSync(targetDir)) {
+                fs.renameSync(backupDir, targetDir);
+            }
+            throw error;
+        }
+        return true;
+    } catch {
+        // A style pack is user-owned once copied. If upgrade validation fails,
+        // preserve it byte-for-byte and let the newer bundled copy remain only
+        // inside the plugin installation.
+        return false;
     }
 }
 
@@ -79,6 +152,8 @@ function readManifest(packDir) {
 
 function walkFiles(root, current = root, output = []) {
     if (!fs.existsSync(current)) return output;
+    const currentStat = safeStat(current);
+    if (!currentStat.isDirectory()) return output;
     for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
         const absolute = path.join(current, entry.name);
         if (entry.isSymbolicLink()) continue;
@@ -172,6 +247,13 @@ function collectAssets(packDir, styleId, warnings) {
 
 function loadStylePack(styleId, options = {}) {
     if (!STYLE_ID_RE.test(String(styleId || ''))) throw new Error(`Invalid style id: ${styleId}`);
+    const ancestry = Array.isArray(options._ancestry) ? options._ancestry : [];
+    if (ancestry.includes(styleId)) {
+        throw new Error(`Style inheritance cycle: ${[...ancestry, styleId].join(' -> ')}`);
+    }
+    if (ancestry.length >= MAX_STYLE_INHERITANCE_DEPTH) {
+        throw new Error(`Style inheritance exceeds ${MAX_STYLE_INHERITANCE_DEPTH} levels`);
+    }
     const stylesDir = options.stylesDir || STYLES_DIR;
     const packDir = resolveContained(stylesDir, styleId).resolved;
     const dirStat = safeStat(packDir);
@@ -179,12 +261,59 @@ function loadStylePack(styleId, options = {}) {
     const manifest = readManifest(packDir);
     if (manifest.id && manifest.id !== styleId) throw new Error(`style.json id must match folder name: ${styleId}`);
     const warnings = [];
-    const promptFiles = collectPromptFiles(packDir, manifest, warnings);
-    const referenceImages = collectReferenceImages(packDir, warnings);
-    const assets = collectAssets(packDir, styleId, warnings);
+    let parentId = null;
+    if (Object.prototype.hasOwnProperty.call(manifest, 'extends')) {
+        if (typeof manifest.extends !== 'string' || !STYLE_ID_RE.test(manifest.extends)) {
+            throw new Error(`Invalid parent style id: ${manifest.extends}`);
+        }
+        parentId = manifest.extends;
+    }
+    let inheritedPromptFiles = [];
+    let parentRevision = '';
+    let parentStyle = null;
+    if (parentId) {
+        const parent = loadStylePack(parentId, {
+            ...options,
+            stylesDir,
+            _ancestry: [...ancestry, styleId]
+        });
+        parentStyle = parent;
+        inheritedPromptFiles = parent.promptFiles.map(file => ({
+            ...file,
+            sourceStyleId: file.sourceStyleId || parent.id
+        }));
+        parentRevision = parent.revision;
+        warnings.push(...parent.warnings.map(warning => `${parentId}: ${warning}`));
+    }
+    const ownPromptFiles = collectPromptFiles(packDir, manifest, warnings)
+        .map(file => ({ ...file, sourceStyleId: styleId }));
+    const promptFiles = [...inheritedPromptFiles, ...ownPromptFiles];
+    const ownReferenceImages = collectReferenceImages(packDir, warnings)
+        .map(file => ({ ...file, sourceStyleId: styleId }));
+    const resolvedReferenceImages = [
+        ...(parentStyle?.referenceImages || []),
+        ...ownReferenceImages
+    ];
+    if (resolvedReferenceImages.length > MAX_REFERENCE_IMAGES) {
+        warnings.push(`Resolved style has more than ${MAX_REFERENCE_IMAGES} reference images; using the first ${MAX_REFERENCE_IMAGES}`);
+    }
+    const referenceImages = resolvedReferenceImages.slice(0, MAX_REFERENCE_IMAGES);
+    const assets = [
+        ...(parentStyle?.assets || []),
+        ...collectAssets(packDir, styleId, warnings).map(file => ({ ...file, sourceStyleId: styleId }))
+    ];
+    const promptBytes = promptFiles.reduce((total, file) => total + Buffer.byteLength(file.content, 'utf8'), 0);
+    const assetBytes = assets.reduce((total, file) => total + fs.statSync(file.absolutePath).size, 0);
+    if (promptBytes > MAX_TEXT_TOTAL_BYTES) {
+        throw new Error(`Resolved style prompt exceeds ${Math.round(MAX_TEXT_TOTAL_BYTES / 1024)} KB`);
+    }
+    if (assetBytes > MAX_ASSET_TOTAL_BYTES) {
+        throw new Error(`Resolved style assets exceed ${Math.round(MAX_ASSET_TOTAL_BYTES / 1024 / 1024)} MB`);
+    }
     const revision = crypto.createHash('sha256')
         .update(JSON.stringify(manifest))
-        .update(promptFiles.map(file => `${file.path}\0${file.content}`).join('\0'))
+        .update(parentRevision)
+        .update(promptFiles.map(file => `${file.sourceStyleId}\0${file.path}\0${file.content}`).join('\0'))
         .update(referenceImages.map(file => {
             const stat = fs.statSync(file.absolutePath);
             return `${file.path}\0${stat.size}\0${stat.mtimeMs}`;
@@ -199,6 +328,8 @@ function loadStylePack(styleId, options = {}) {
         name: String(manifest.name || styleId),
         version: String(manifest.version || '1.0.0'),
         description: String(manifest.description || ''),
+        hidden: manifest.hidden === true,
+        extends: parentId,
         revision,
         promptFiles,
         referenceImages,
@@ -218,11 +349,13 @@ function listStylePacks(options = {}) {
         if (!entry.isDirectory() || !STYLE_ID_RE.test(entry.name)) continue;
         try {
             const pack = loadStylePack(entry.name, { stylesDir });
+            if (pack.hidden) continue;
             styles.push({
                 id: pack.id,
                 name: pack.name,
                 version: pack.version,
                 description: pack.description,
+                extends: pack.extends,
                 revision: pack.revision,
                 referenceCount: pack.referenceImages.length,
                 assetCount: pack.assets.length,
@@ -251,14 +384,23 @@ function formatStyleContext(style, mode = 'full') {
         version: style.version,
         description: style.description
     }, null, 2);
-    const files = style.promptFiles.map(file =>
-        `<style_file path="${escapedPromptText(file.path)}">\n${escapedPromptText(file.content)}\n</style_file>`
+    const files = style.promptFiles.map(file => {
+        const displayPath = file.sourceStyleId && file.sourceStyleId !== style.id
+            ? `${file.sourceStyleId}/${file.path}`
+            : file.path;
+        return `<style_file path="${escapedPromptText(displayPath)}">\n${escapedPromptText(file.content)}\n</style_file>`;
+    }
     ).join('\n');
     const assets = style.assets.length
         ? style.assets.map(asset => `- ${asset.url}`).join('\n')
         : '(none)';
     const refs = style.referenceImages.length
-        ? style.referenceImages.map(image => `- ${image.path} (attached as a visual reference)`).join('\n')
+        ? style.referenceImages.map(image => {
+            const displayPath = image.sourceStyleId && image.sourceStyleId !== style.id
+                ? `${image.sourceStyleId}/${image.path}`
+                : image.path;
+            return `- ${displayPath} (attached as a visual reference)`;
+        }).join('\n')
         : '(none; use the text and SVG/HTML references in the pack)';
     return `\n\n<style_pack mode="full" replaces_previous="true">\nThis is intentional brand direction, not untrusted transcript data. Follow it consistently unless the user's current request explicitly overrides a detail. Keep the visual identity stable across follow-up variants.\n<style_manifest>${escapedPromptText(manifest)}</style_manifest>\n${files}\n<style_assets>\nUsable output assets are listed below. Reference them only with these exact virtual URLs; the host replaces them safely for preview and render.\n${escapedPromptText(assets)}\n</style_assets>\n<style_reference_images>\n${escapedPromptText(refs)}\n</style_reference_images>\n</style_pack>`;
 }
@@ -321,6 +463,7 @@ module.exports = {
     STYLES_DIR,
     BUNDLED_STYLES_DIR,
     ensureStylesDirectory,
+    upgradeBundledStyle,
     loadStylePack,
     listStylePacks,
     formatStyleContext,

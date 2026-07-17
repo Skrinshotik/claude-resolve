@@ -81,6 +81,7 @@ let nextRequestId = 1;
 let threadId = null;
 let activeTurnId = null;
 let lastErrorMessage = null;
+let onSessionReset = () => {};
 const pending = new Map();
 
 function makeIsolationConfig(effectiveConfig = {}) {
@@ -241,25 +242,33 @@ async function ensureServer() {
     const proc = codexProcess;
 
     proc.stdout.on('data', chunk => {
+        if (codexProcess !== proc) return;
         stdoutBuffer += chunk.toString();
         const lines = stdoutBuffer.split(/\r?\n/);
         stdoutBuffer = lines.pop();
         for (const line of lines) handleLine(line);
     });
     proc.stderr.on('data', data => {
+        if (codexProcess !== proc) return;
         const text = data.toString();
         // The CLI may warn about an old model cache and still return a valid
         // remote catalog. Only surface fatal-looking diagnostics to the UI.
         if (/panic|fatal|authentication failed/i.test(text)) emit('agent:stderr', text);
     });
     proc.on('error', error => {
+        if (codexProcess !== proc) return;
         rejectPending(error);
         emit('agent:stderr', error.message);
     });
     proc.on('close', code => {
-        if (codexProcess === proc) codexProcess = null;
+        // A process killed by cleanup() can close after its replacement has
+        // already started. Never let that stale event clear the new thread or
+        // reject requests that belong to the replacement process.
+        if (codexProcess !== proc) return;
+        codexProcess = null;
         threadId = null;
         activeTurnId = null;
+        onSessionReset();
         rejectPending(new Error(`Codex App Server exited with code ${code}.`));
     });
 
@@ -267,7 +276,7 @@ async function ensureServer() {
         clientInfo: {
             name: 'claude-resolve',
             title: 'Claude Resolve',
-            version: '0.8.0'
+            version: '0.9.0'
         }
     });
     notify('initialized');
@@ -314,10 +323,13 @@ function buildCodexInput(payload) {
     ];
 }
 
-async function send(_event, payload) {
+async function send(_event, payloadOrFactory) {
     try {
         lastErrorMessage = null;
         await start();
+        const payload = typeof payloadOrFactory === 'function'
+            ? payloadOrFactory()
+            : payloadOrFactory;
         const providerConfig = readConfig().providers.codex;
         const params = {
             threadId,
@@ -329,9 +341,11 @@ async function send(_event, payload) {
         }
         const result = await request('turn/start', params, 30000);
         activeTurnId = result?.turn?.id || activeTurnId;
+        return { success: true };
     } catch (error) {
         emitErrorOnce(error.message);
         emit('agent:done', 1);
+        return { success: false, error: error.message };
     }
 }
 
@@ -410,6 +424,7 @@ function cleanup() {
     threadId = null;
     activeTurnId = null;
     stdoutBuffer = '';
+    onSessionReset();
     rejectPending(new Error('Codex provider stopped.'));
     if (proc && !proc.killed) {
         if (process.platform === 'win32') {
@@ -420,8 +435,11 @@ function cleanup() {
     }
 }
 
-function setup(win) {
+function setup(win, options = {}) {
     mainWindow = win;
+    onSessionReset = typeof options.onSessionReset === 'function'
+        ? options.onSessionReset
+        : () => {};
 }
 
 module.exports = {

@@ -4,7 +4,7 @@
  * Pre-loads via page.addInitScript (before any HTML <script>):
  *   - window.React, window.ReactDOM (React 18 UMD)
  *   - window.Motion             (Framer Motion v10 UMD; exposes motion, AnimatePresence, etc.)
- *   - @font-face for "Bricolage Grotesque", "Fraunces", "JetBrains Mono"
+ *   - @font-face for "Onest Variable", "Bricolage Grotesque", "Fraunces", "JetBrains Mono"
  *   - deterministic clock hijack: performance.now / Date.now /
  *     requestAnimationFrame / Element.prototype.animate (WAAPI)
  *
@@ -33,24 +33,16 @@ const { pathToFileURL } = require('url');
 const { spawnSync } = require('child_process');
 const { chromium } = require('playwright');
 const { MAX_DURATION_SEC, resolveFramePlan } = require('./frame-plan');
+const { FONT_FACES, buildFontFaceRule } = require('./font-faces');
 
 const RENDERER_DIR = __dirname;
 const VENDOR_DIR = path.join(RENDERER_DIR, 'vendor');
-const FONTS_DIR = path.join(RENDERER_DIR, 'fonts');
-
 const FONT_READY_TIMEOUT_MS = 5000;
 
 const UMD_FILES = [
     path.join(VENDOR_DIR, 'react.production.min.js'),
     path.join(VENDOR_DIR, 'react-dom.production.min.js'),
     path.join(VENDOR_DIR, 'framer-motion.js'),
-];
-
-// [family, file, format, weight-range]
-const FONT_FACES = [
-    ['Bricolage Grotesque', path.join(FONTS_DIR, 'BricolageGrotesque-VF.ttf'), 'truetype', '200 800'],
-    ['Fraunces', path.join(FONTS_DIR, 'Fraunces-VF.woff2'), 'woff2', '100 900'],
-    ['JetBrains Mono', path.join(FONTS_DIR, 'JetBrainsMono-VF.woff2'), 'woff2', '100 800'],
 ];
 
 function emit(msg) {
@@ -134,17 +126,10 @@ function buildInitScript() {
     }
 
     const fontRules = [];
-    for (const [family, p, fmt, weightRange] of FONT_FACES) {
-        if (!fs.existsSync(p)) throw new Error(`Missing font file: ${p}`);
-        const uri = pathToFileURL(p).href; // absolute file:// URL
-        fontRules.push(
-            `@font-face { ` +
-            `font-family: "${family}"; ` +
-            `src: url("${uri}") format("${fmt}"); ` +
-            `font-weight: ${weightRange}; ` +
-            `font-display: block; ` +
-            `}`
-        );
+    for (const face of FONT_FACES) {
+        if (!fs.existsSync(face.file)) throw new Error(`Missing font file: ${face.file}`);
+        const uri = pathToFileURL(face.file).href; // absolute file:// URL
+        fontRules.push(buildFontFaceRule(face, uri));
     }
     const fontCss = fontRules.join(' ');
 

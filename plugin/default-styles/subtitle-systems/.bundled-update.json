@@ -1,0 +1,53 @@
+{
+  "upgrades": [
+    {
+      "fromVersion": "1.0.0",
+      "checksums": {
+        "style.json": "c81126aeb422ec35d7b951f460bf3f925cdb47572f8edb614126ca8655885470",
+        "STYLE.md": "56d48b0c3c518722338a8d8b371e705b880d8b8a1f0609f5a53ab64697de6c07",
+        "tokens.css": "51cf6743a6734d362936d038978f06b33e1ba741f148b351622a2e1dcdd6e30b",
+        "motion.js": "2a113d6a88e4df86c846b69b36373b9b9c8d6958adff1e96dc2f816e705b6a7b",
+        "examples.html": "6538e32dc319e5f5b9114e39050f0e7c6b29a411861688c551a6c5a5cc6e9f18",
+        "reference.svg": "420b2ef9d268f23c8f4827acece20cc42d92a654806436f81bffd405ca8a5502"
+      },
+      "copyFiles": [
+        "style.json",
+        "VARIANT.md"
+      ]
+    },
+    {
+      "fromVersion": "1.1.0",
+      "checksums": {
+        "style.json": "f29e8007517c90e153606dbc91378b35ba47115a1df5bc5c8d7de2e79d3206bc",
+        "STYLE.md": "01c5c5963c7f70b130e7668aac70578a0362a2a10d572df9ee50516b64f69580",
+        "LAYOUTS.md": "81e6b1b1be12f45bd8903c86d2268c10843dc325a4422309a4bdc397944169ce",
+        "DIAGRAMS.md": "4ac4026be034cefe4b196f7114289d4ab9a257d1b99467b68a804e90a021ada8",
+        "tokens.css": "03975233ec7199ddd83b2f49569fe368366adf381e9da3430c2d6df916da30f1",
+        "motion.js": "05cac4ba72f154154d8a988288c85923235516d1e7c10b42c1d206514e3773b6",
+        "examples.html": "26dc1abfea0e25bb90e3642fab38c3e607d224c189ce583f62a0dde0b0a03b20",
+        "reference.svg": "f9f2c39a3d983b8f6c5fda02912671e2526c2cfa3add08129e944dde0f477103"
+      },
+      "copyFiles": [
+        "style.json",
+        "VARIANT.md"
+      ]
+    },
+    {
+      "fromVersion": "1.1.1",
+      "checksums": {
+        "style.json": "1d4656254f1cc36af5be80827204bc2c61e0ab9d0aeb66cb778925e3a1e9cf1a",
+        "STYLE.md": "01c5c5963c7f70b130e7668aac70578a0362a2a10d572df9ee50516b64f69580",
+        "LAYOUTS.md": "81e6b1b1be12f45bd8903c86d2268c10843dc325a4422309a4bdc397944169ce",
+        "DIAGRAMS.md": "bd3ac5b492b73430602ac167f3c3924f72b0764230134f41fc8f8e93788365e4",
+        "tokens.css": "03975233ec7199ddd83b2f49569fe368366adf381e9da3430c2d6df916da30f1",
+        "motion.js": "05cac4ba72f154154d8a988288c85923235516d1e7c10b42c1d206514e3773b6",
+        "examples.html": "26dc1abfea0e25bb90e3642fab38c3e607d224c189ce583f62a0dde0b0a03b20",
+        "reference.svg": "f9f2c39a3d983b8f6c5fda02912671e2526c2cfa3add08129e944dde0f477103"
+      },
+      "copyFiles": [
+        "style.json",
+        "VARIANT.md"
+      ]
+    }
+  ]
+}

@@ -3,7 +3,7 @@
 ## Project
 
 AI-powered motion graphics generator & assistant for DaVinci Resolve Studio.
-Workflow Integration Plugin (Electron) that embeds Claude Code as terminal inside Resolve.
+Workflow Integration Plugin (Electron) that uses Codex CLI by default and can switch to Claude Code inside Resolve.
 
 ## ⚠️ Security — Public Repo
 
@@ -38,7 +38,7 @@ Installed from `emilkowalski/skill` at `skills/emil-design-eng/SKILL.md`. **Read
 
 - **Plugin**: Electron (bundled with Resolve 21), HTML/CSS/JS
 - **Resolve API**: WorkflowIntegration.node (sandboxed model, IPC via preload.js)
-- **AI Engine**: Claude Code CLI (spawned via child_process from main.js)
+- **AI Engine**: Codex CLI or Claude Code CLI (spawned via child_process from main.js)
 - **Overlay Render**: Playwright (frame-perfect, renderFrame API) → ffmpeg → ProRes 4444
 - **MCP**: davinci-resolve-mcp for Resolve control (future)
 
@@ -49,7 +49,7 @@ All paths use `<USERNAME>` placeholder. Replace with actual username locally.
 - SDK: `C:\ProgramData\Blackmagic Design\DaVinci Resolve\Support\Developer\`
 - Plugin install: `C:\ProgramData\Blackmagic Design\DaVinci Resolve\Support\Workflow Integration Plugins\`
 - SamplePlugin: `...\Developer\Workflow Integrations\Examples\SamplePlugin\`
-- Claude CLI: `C:\Users\<USERNAME>\AppData\Roaming\npm\claude.cmd`
+- Provider CLIs: `codex` / `claude` resolved from PATH and common npm locations
 
 ## Resolve Plugin Architecture (v19.0.2+)
 
@@ -103,8 +103,10 @@ claude-resolve/
 Before tagging a release, bump the version to the tag version in ALL of:
 `plugin/package.json` (the in-app update check compares this against the latest
 GitHub release tag — a stale value shows a permanent "update available" badge),
-`plugin/manifest.xml`, `plugin/renderer/package.json`, `$InstallerVersion` in
-`install.ps1`, `INSTALLER_VERSION` in `install.sh`.
+`plugin/package-lock.json`, `plugin/manifest.xml`, `plugin/renderer/package.json`,
+`plugin/renderer/package-lock.json`, Codex `clientInfo.version`, the QA update mock,
+the README heading, `$InstallerVersion` in `install.ps1`, and `INSTALLER_VERSION`
+in `install.sh`.
 Rule: **tag = GitHub Release = package.json version.**
 
 ## Commit Convention

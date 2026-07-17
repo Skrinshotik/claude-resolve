@@ -1,6 +1,14 @@
 # Bundled font licenses
 
-All three fonts shipped under `plugin/renderer/fonts/` are licensed under the SIL Open Font License v1.1 (OFL). Full OFL text: https://openfontlicense.org/
+All four font families shipped with the renderer are licensed under the SIL Open Font License v1.1 (OFL). Full OFL text: https://openfontlicense.org/
+
+## Onest
+
+- Files: `plugin/renderer/node_modules/@fontsource-variable/onest/files/*.woff2`
+- Package: `@fontsource-variable/onest` 5.2.11
+- Source: https://github.com/simpals/onest
+- Copyright 2021 The Onest Project Authors (https://github.com/simpals/onest)
+- Licensed under the SIL Open Font License, Version 1.1.
 
 ## Bricolage Grotesque
 

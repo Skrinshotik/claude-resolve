@@ -17,8 +17,8 @@ const catalogs = {
         provider: 'codex',
         models: [
             { id: 'gpt-5.6-sol', label: 'GPT-5.6 Sol', description: 'Flagship', efforts: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'].map(value => ({ value, label: value })) },
-            { id: 'gpt-5.6-terra', label: 'GPT-5.6 Terra', description: 'Balanced', efforts: ['low', 'medium', 'high'].map(value => ({ value, label: value })) },
-            { id: 'gpt-5.6-luna', label: 'GPT-5.6 Luna', description: 'Fast', efforts: ['low', 'medium', 'high'].map(value => ({ value, label: value })) }
+            { id: 'gpt-5.6-terra', label: 'GPT-5.6 Terra', description: 'Balanced', efforts: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'].map(value => ({ value, label: value })) },
+            { id: 'gpt-5.6-luna', label: 'GPT-5.6 Luna', description: 'Fast', efforts: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'].map(value => ({ value, label: value })) }
         ]
     },
     claude: {
@@ -84,27 +84,23 @@ window.overlayAPI = {
 };
 const qaAgentListeners = { output: null, error: null, done: null, status: null };
 const qaStyles = [
-    {
-        id: 'subtitle-systems',
-        name: 'Subtitle Systems',
-        version: '1.0.0',
-        revision: 'qa-revision-1',
-        description: 'Technical broadcast system',
-        referenceCount: 1,
-        assetCount: 1,
-        warnings: []
-    },
-    {
-        id: 'playful-pop',
-        name: 'Playful Pop',
-        version: '1.0.0',
-        revision: 'qa-revision-2',
-        description: 'Bright playful system',
-        referenceCount: 0,
-        assetCount: 0,
-        warnings: []
-    }
-];
+    ['contour-compare', 'Contour — Compare', 'Two-side comparisons'],
+    ['contour-flow', 'Contour — Flow', 'Technical flows and architecture'],
+    ['subtitle-systems', 'Contour — Overlay', 'Footage-aware transparent overlay'],
+    ['contour-punch', 'Contour — Punchline', 'Minimal kinetic phrase'],
+    ['contour-card', 'Contour — Signal Card', 'Self-contained editorial panel'],
+    ['contour-visual', 'Contour — Visual', 'Image-led explanation']
+].map(([id, name, description], index) => ({
+    id,
+    name,
+    version: '2.0.0',
+    extends: 'contour-core',
+    revision: `qa-revision-${index + 1}`,
+    description,
+    referenceCount: 2,
+    assetCount: 0,
+    warnings: []
+}));
 let qaStyleChanged = null;
 window.__qa = { sentPrompts: [], styleScans: 0, openedStylesFolder: false, materialized: [] };
 document.documentElement.dataset.qaSentPrompts = '[]';
@@ -143,7 +139,7 @@ window.styleAPI = {
     },
     materializeHtml: async payload => {
         window.__qa.materialized.push(payload);
-        return { html: payload.html.replaceAll('style-asset://subtitle-systems/assets/mark.svg', 'data:image/svg+xml;base64,PHN2Zy8+') };
+        return { html: payload.html.replaceAll('style-asset://contour-core/assets/mark.svg', 'data:image/svg+xml;base64,PHN2Zy8+') };
     },
     onChanged: callback => {
         qaStyleChanged = callback;
@@ -151,7 +147,7 @@ window.styleAPI = {
     }
 };
 window.__qa.triggerStyleChange = () => qaStyleChanged?.();
-window.updatesAPI = { check: async () => ({ current: '0.8.0-beta', hasUpdate: false }) };
+window.updatesAPI = { check: async () => ({ current: '0.9.0-beta', hasUpdate: false }) };
 window.windowAPI = { resize: async () => {}, openExternal: () => {} };
 window.previewAPI = { getRealtimeBundle: async () => ({}) };
 

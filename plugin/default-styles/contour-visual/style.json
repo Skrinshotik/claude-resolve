@@ -1,0 +1,10 @@
+{
+  "id": "contour-visual",
+  "name": "Contour — Visual",
+  "version": "2.0.0",
+  "extends": "contour-core",
+  "description": "Image-led inserts with a rounded media frame, minimal annotation and a subtle branded treatment.",
+  "promptFiles": [
+    "VARIANT.md"
+  ]
+}

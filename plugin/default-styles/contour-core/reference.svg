@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs>
+    <filter id="surfaceShadow" x="-40%" y="-60%" width="180%" height="220%">
+      <feDropShadow dx="0" dy="28" stdDeviation="34" flood-color="#000000" flood-opacity=".72"/>
+      <feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#000000" flood-opacity=".82"/>
+    </filter>
+    <pattern id="contours" width="520" height="340" patternUnits="userSpaceOnUse">
+      <path d="M-90 260C40 42 238 58 610 178M-84 330C84 128 304 136 650 266M-72 194C54-10 286-34 590 72M-60 112C78-68 350-92 636 6" fill="none" stroke="#F4F1EA" stroke-opacity=".28" stroke-width="3"/>
+    </pattern>
+  </defs>
+
+  <rect width="1920" height="1080" fill="#070908"/>
+  <rect width="1920" height="1080" fill="url(#contours)"/>
+
+  <g transform="translate(122 358)" filter="url(#surfaceShadow)">
+    <rect width="410" height="256" rx="34" fill="#070908" fill-opacity=".94" stroke="#F4F1EA" stroke-opacity=".18" stroke-width="2"/>
+    <path d="M30 31h32M30 31v32M380 225h-32M380 225v-32" fill="none" stroke="#AEFFD1" stroke-width="2" stroke-opacity=".8"/>
+    <circle cx="350" cy="45" r="5" fill="#AEFFD1"/>
+    <circle cx="370" cy="45" r="5" fill="none" stroke="#F4F1EA" stroke-opacity=".32"/>
+    <text x="46" y="119" fill="#AAB2AE" font-family="'JetBrains Mono'" font-size="17" font-weight="600" letter-spacing="2.5">01</text>
+    <text x="46" y="178" fill="#F4F1EA" font-family="'Onest Variable'" font-size="58" font-weight="780" letter-spacing="-1.3">Запрос</text>
+  </g>
+
+  <g transform="translate(755 358)" filter="url(#surfaceShadow)">
+    <rect width="410" height="256" rx="34" fill="#070908" fill-opacity=".94" stroke="#FF5A43" stroke-opacity=".72" stroke-width="2"/>
+    <path d="M30 31h32M30 31v32M380 225h-32M380 225v-32" fill="none" stroke="#FF5A43" stroke-width="2" stroke-opacity=".9"/>
+    <circle cx="350" cy="45" r="5" fill="#FF5A43"/>
+    <circle cx="370" cy="45" r="5" fill="none" stroke="#F4F1EA" stroke-opacity=".32"/>
+    <text x="46" y="119" fill="#AAB2AE" font-family="'JetBrains Mono'" font-size="17" font-weight="600" letter-spacing="2.5">02</text>
+    <text x="46" y="178" fill="#F4F1EA" font-family="'Onest Variable'" font-size="58" font-weight="780" letter-spacing="-1.3">Сервер</text>
+  </g>
+
+  <g transform="translate(1388 358)" filter="url(#surfaceShadow)">
+    <rect width="410" height="256" rx="34" fill="#070908" fill-opacity=".94" stroke="#F4F1EA" stroke-opacity=".18" stroke-width="2"/>
+    <path d="M30 31h32M30 31v32M380 225h-32M380 225v-32" fill="none" stroke="#AEFFD1" stroke-width="2" stroke-opacity=".8"/>
+    <circle cx="350" cy="45" r="5" fill="#AEFFD1"/>
+    <circle cx="370" cy="45" r="5" fill="none" stroke="#F4F1EA" stroke-opacity=".32"/>
+    <text x="46" y="119" fill="#AAB2AE" font-family="'JetBrains Mono'" font-size="17" font-weight="600" letter-spacing="2.5">03</text>
+    <text x="46" y="178" fill="#F4F1EA" font-family="'Onest Variable'" font-size="58" font-weight="780" letter-spacing="-1.3">Ответ</text>
+  </g>
+
+  <g>
+    <path d="M560 486H698M696 475L719 486L696 497" fill="none" stroke="#030403" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M560 486H700M700 480L716 486L700 492" pathLength="1" fill="none" stroke="#FF5A43" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M1193 486H1331M1329 475L1352 486L1329 497" fill="none" stroke="#030403" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M1193 486H1333M1333 480L1349 486L1333 492" pathLength="1" fill="none" stroke="#AEFFD1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <g transform="translate(675 687)">
+    <path d="M0 0H570" stroke="#F4F1EA" stroke-opacity=".16"/>
+    <rect y="-2" width="140" height="4" rx="2" fill="#FF5A43"/>
+    <g fill="#F4F1EA" fill-opacity=".22">
+      <rect x="450" y="-3" width="12" height="6" rx="3"/><rect x="478" y="-3" width="12" height="6" rx="3"/>
+      <rect x="506" y="-3" width="12" height="6" rx="3"/><rect x="534" y="-3" width="12" height="6" rx="3"/>
+    </g>
+  </g>
+</svg>

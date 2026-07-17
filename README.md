@@ -1,4 +1,4 @@
-# Claude Resolve (v0.8.0-beta)
+# Claude Resolve (v0.9.0-beta)
 
 **AI Motion Graphics Generator for DaVinci Resolve Studio**
 *by Oleg Kupshukov*
@@ -58,7 +58,16 @@ Brand styles live in a user-editable folder and appear automatically in the drop
 
 Each subfolder is one pack with a required `style.json`. It can contain separate Markdown instructions, CSS tokens, JavaScript motion helpers, HTML/SVG examples, raster images under `references/`, and reusable files under `assets/` or `fonts/`. Reference images are attached visually to Codex or Claude; output assets are exposed through safe `style-asset://...` URLs and embedded into both preview and final render by the plugin.
 
-The bundled **Subtitle Systems** starter pack is based on the technical `Subtitle Infographic` look: near-black instrument panels, coral headlines, mint/yellow data, Bricolage Grotesque + JetBrains Mono, and deliberate readable motion. It explicitly avoids flicker and half-second throwaway slides. Bundled packs are copied only when missing, so editing your local copy is safe across plugin updates.
+Version 0.9 ships the **Contour** family: six task-specific presets built on one hidden shared core.
+
+- **Contour — Overlay** — transparent compact explanations over footage
+- **Contour — Signal Card** — a self-contained rounded editorial panel
+- **Contour — Flow** — request/response paths, architecture and block diagrams
+- **Contour — Punchline** — one short kinetic phrase or conclusion
+- **Contour — Visual** — one image with minimal annotation
+- **Contour — Compare** — before/after and A/B explanations
+
+All six use bundled Onest Variable for clean Cyrillic, warm white on near-black matte glass, restrained coral/mint accents, compact protected connectors, rounded silhouettes and readable motion with a long stable hold. They are designed to survive both blurred and sharp moving black-and-white contour footage. The core enforces minimal visible copy, forbids fabricated telemetry, and transliterates only spoken Russian profanity into simple Latin characters. Bundled presets update only when their local copy still exactly matches the previous release; any customized copy remains untouched.
 
 See [docs/STYLE_PACKS.md](docs/STYLE_PACKS.md) for the package format, limits, and a copyable example.
 
@@ -84,6 +93,7 @@ Open the sidebar (gear icon) to configure:
 
 The plugin ships with a curated set of fonts so generated animations look consistent across machines without extra installs:
 
+- **Onest Variable** — primary Cyrillic/Latin face for the Contour family
 - **Bricolage Grotesque**
 - **Fraunces**
 - **JetBrains Mono**

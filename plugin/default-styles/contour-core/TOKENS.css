@@ -1,0 +1,58 @@
+/* Contour reference tokens. Values below are for a 1920x1080 design canvas. */
+:root {
+  --ct-ink: #070908;
+  --ct-ink-92: rgba(7, 9, 8, .92);
+  --ct-glass: rgba(7, 9, 8, .92);
+  --ct-glass-soft: rgba(7, 9, 8, .86);
+  --ct-paper: #f4f1ea;
+  --ct-muted: #aab2ae;
+  --ct-line: rgba(244, 241, 234, .18);
+  --ct-coral: #ff5a43;
+  --ct-mint: #aeffd1;
+  --ct-amber: #ffd76a;
+  --ct-radius-xl: 34px;
+  --ct-radius-lg: 26px;
+  --ct-radius-sm: 18px;
+  --ct-shadow: 0 22px 70px rgba(0, 0, 0, .55), 0 2px 10px rgba(0, 0, 0, .45);
+  --ct-inner: inset 0 1px 0 rgba(255, 255, 255, .11);
+  --ct-ease-out: cubic-bezier(.16, 1, .3, 1);
+  --ct-ease-standard: cubic-bezier(.4, 0, .2, 1);
+}
+
+html, body {
+  margin: 0;
+  overflow: hidden;
+  font-family: "Onest Variable", sans-serif;
+  color: var(--ct-paper);
+}
+
+.ct-surface {
+  background: var(--ct-glass);
+  border: 1.5px solid var(--ct-line);
+  border-radius: var(--ct-radius-xl);
+  box-shadow: var(--ct-shadow), var(--ct-inner);
+  backdrop-filter: blur(22px) saturate(.72);
+}
+
+.ct-kicker {
+  font: 600 18px/1 "JetBrains Mono", monospace;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ct-muted);
+}
+
+.ct-title {
+  font: 800 78px/.98 "Onest Variable", sans-serif;
+  letter-spacing: -.024em;
+  text-wrap: balance;
+}
+
+.ct-arrow-underlay,
+.ct-arrow {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ct-arrow-underlay { stroke: rgba(0, 0, 0, .90); stroke-width: 16px; }
+.ct-arrow { stroke: var(--ct-paper); stroke-width: 8px; }

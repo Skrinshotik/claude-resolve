@@ -4,6 +4,7 @@ node_modules/
 __pycache__/
 *.mov
 config.json
+.codex-qa/
 
 # Local working dirs — not part of the repo
 Claude Resolve-handoff_design_v1/

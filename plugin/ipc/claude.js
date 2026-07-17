@@ -29,6 +29,19 @@ let stdoutBuffer = '';
 let isContextTurn = false;
 let isAborting = false;
 let isRestarting = false;
+let onSessionReset = () => {};
+
+function writeMessage(message) {
+    if (!claudeProcess?.stdin?.writable) {
+        return Promise.reject(new Error('Claude Code session is not writable.'));
+    }
+    return new Promise((resolve, reject) => {
+        claudeProcess.stdin.write(message + '\n', error => {
+            if (error) reject(error);
+            else resolve();
+        });
+    });
+}
 
 function spawnClaude() {
     if (claudeProcess) return;
@@ -63,6 +76,7 @@ function spawnClaude() {
     const proc = claudeProcess;
 
     proc.stdout.on('data', (chunk) => {
+        if (claudeProcess !== proc) return;
         stdoutBuffer += chunk.toString();
         const lines = stdoutBuffer.split('\n');
         stdoutBuffer = lines.pop();
@@ -79,14 +93,15 @@ function spawnClaude() {
     });
 
     proc.stderr.on('data', (data) => {
+        if (claudeProcess !== proc) return;
         mainWindow.webContents.send('agent:stderr', data.toString());
     });
 
     proc.on('close', () => {
-        if (claudeProcess === proc) {
-            claudeProcess = null;
-            stdoutBuffer = '';
-        }
+        if (claudeProcess !== proc) return;
+        claudeProcess = null;
+        stdoutBuffer = '';
+        onSessionReset();
         if (isRestarting) {
             isRestarting = false;
             isAborting = false;
@@ -101,10 +116,10 @@ function spawnClaude() {
     });
 
     proc.on('error', (err) => {
+        if (claudeProcess !== proc) return;
         mainWindow.webContents.send('agent:stderr', err.message);
-        if (claudeProcess === proc) {
-            claudeProcess = null;
-        }
+        claudeProcess = null;
+        onSessionReset();
     });
 }
 
@@ -219,6 +234,7 @@ You generate motion graphics for video, not web UI. Make creative, distinctive w
 Commit to ONE bold aesthetic per generation. Read the user's prompt carefully and let it lead you to a specific direction — brutalist, editorial, kinetic, glitch, luxury minimal, playful, retro-futuristic. Execute that direction fully. Never blend three aesthetics into mush.
 
 **Available fonts (bundled with the renderer, loaded via @font-face):**
+- \`"Onest Variable"\` — variable sans 100–900 with bundled Cyrillic and Latin; use it as the primary clean face for Russian branded infographics
 - \`"Bricolage Grotesque"\` — variable display sans, distinctive, strong for kinetic typography
 - \`"Fraunces"\` — variable serif, editorial / refined / cinematic / luxury feel
 - \`"JetBrains Mono"\` — monospace, technical / data / code aesthetic
@@ -278,7 +294,7 @@ Long text (8+ words): animate by line or phrase, not word-by-word. Reveal phrase
 <technical_rules>
 **Background:**
 - Default: opaque, full-frame background. Pick a color that supports the aesthetic.
-- Transparent ONLY when the user's prompt explicitly asks for it — keywords: "lower third", "overlay", "transparent", "alpha", "talking head", "над видео", "на прозрачном фоне". When transparent: set \`html, body { background: transparent; margin: 0; }\` and don't paint any full-bleed background div.
+- Transparent when either the user's prompt explicitly asks for it OR the selected style pack explicitly requires an overlay/transparent page. User keywords include "lower third", "overlay", "transparent", "alpha", "talking head", "над видео", "на прозрачном фоне". When transparent: set \`html, body { background: transparent; margin: 0; }\` and don't paint any full-bleed background div.
 
 **Canvas dimensions:**
 - Viewport is \`{{width}}×{{height}}\` at \`device_scale_factor: 1\` — one CSS pixel equals one output pixel
@@ -436,7 +452,7 @@ async function sendContextMessage() {
 
     isContextTurn = true;
     const msg = JSON.stringify({ type: 'user', message: { role: 'user', content: context } });
-    claudeProcess.stdin.write(msg + '\n');
+    await writeMessage(msg);
 }
 
 function handleClaudeAbort() {
@@ -491,13 +507,17 @@ function buildClaudeContent(payload) {
     return content;
 }
 
-async function handleClaudeSend(_event, payload) {
+async function handleClaudeSend(_event, payloadOrFactory) {
     if (!claudeProcess) {
         spawnClaude();
         await sendContextMessage();
     }
+    const payload = typeof payloadOrFactory === 'function'
+        ? payloadOrFactory()
+        : payloadOrFactory;
     const msg = JSON.stringify({ type: 'user', message: { role: 'user', content: buildClaudeContent(payload) } });
-    claudeProcess.stdin.write(msg + '\n');
+    await writeMessage(msg);
+    return { success: true };
 }
 
 function cleanupClaude() {
@@ -505,6 +525,7 @@ function cleanupClaude() {
         claudeProcess.kill();
         claudeProcess = null;
     }
+    onSessionReset();
 }
 
 function handleCheckAuth() {
@@ -553,8 +574,11 @@ function setupClaudeHandlers(ipcMain, win) {
     ipcMain.handle('claude:start', handleStart);
 }
 
-function setup(win) {
+function setup(win, options = {}) {
     mainWindow = win;
+    onSessionReset = typeof options.onSessionReset === 'function'
+        ? options.onSessionReset
+        : () => {};
 }
 
 function listModels() {

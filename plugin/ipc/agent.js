@@ -11,7 +11,65 @@ const {
 const PROVIDERS = { claude, codex };
 let mainWindow = null;
 let activeProviderId = null;
-let activeStyleKey = null;
+
+function createStyleSessionState(options = {}) {
+    const styleLoader = options.loadStylePack || loadStylePack;
+    let activeStyleKey = null;
+    let generation = 0;
+
+    return {
+        reset() {
+            activeStyleKey = null;
+            generation += 1;
+        },
+        prepare(payload) {
+            const { text, timelineContext, styleId } = normalizePromptPayload(payload);
+            let prompt = formatPromptWithTimelineContext(text, timelineContext);
+            let images = [];
+            if (styleId) {
+                const style = styleLoader(styleId);
+                const nextKey = `${style.id}:${style.revision}`;
+                const full = nextKey !== activeStyleKey;
+                prompt += formatStyleContext(style, full ? 'full' : 'continue');
+                if (full) images = style.referenceImages.map(image => image.absolutePath);
+                return {
+                    text: prompt,
+                    images,
+                    styleId: style.id,
+                    styleRevision: style.revision,
+                    styleMode: full ? 'full' : 'continue',
+                    nextStyleKey: nextKey
+                };
+            }
+            if (activeStyleKey) prompt += formatClearedStyleContext();
+            return {
+                text: prompt,
+                images,
+                styleId: null,
+                styleRevision: null,
+                styleMode: 'none',
+                nextStyleKey: null
+            };
+        },
+        commit(prepared, attemptGeneration) {
+            if (!prepared || attemptGeneration !== generation) return false;
+            activeStyleKey = prepared.nextStyleKey;
+            return true;
+        },
+        get generation() {
+            return generation;
+        },
+        get activeStyleKey() {
+            return activeStyleKey;
+        }
+    };
+}
+
+const styleSession = createStyleSessionState();
+
+function resetStyleSession() {
+    styleSession.reset();
+}
 
 function configuredProviderId() {
     const id = readConfig().provider;
@@ -26,46 +84,49 @@ function ensureProvider() {
     const nextId = configuredProviderId();
     if (activeProviderId && activeProviderId !== nextId) {
         providerFor(activeProviderId).cleanup();
-        activeStyleKey = null;
+        resetStyleSession();
     }
     activeProviderId = nextId;
     const provider = providerFor(nextId);
-    provider.setup(mainWindow);
+    provider.setup(mainWindow, {
+        onSessionReset: () => {
+            if (activeProviderId === nextId) resetStyleSession();
+        }
+    });
     return provider;
 }
 
 async function restartActive() {
     if (activeProviderId) providerFor(activeProviderId).cleanup();
     activeProviderId = null;
-    activeStyleKey = null;
+    resetStyleSession();
     return ensureProvider().start();
 }
 
 function prepareStyledPrompt(payload) {
-    const { text, timelineContext, styleId } = normalizePromptPayload(payload);
-    let prompt = formatPromptWithTimelineContext(text, timelineContext);
-    let images = [];
-    if (styleId) {
-        const style = loadStylePack(styleId);
-        const nextKey = `${style.id}:${style.revision}`;
-        // Backend session state is authoritative. After a provider restart the
-        // pack is sent again even if the renderer UI still considers it active.
-        const full = nextKey !== activeStyleKey;
-        prompt += formatStyleContext(style, full ? 'full' : 'continue');
-        if (full) images = style.referenceImages.map(image => image.absolutePath);
-        activeStyleKey = nextKey;
-        return { text: prompt, images, styleId: style.id, styleRevision: style.revision, styleMode: full ? 'full' : 'continue' };
-    }
-    if (activeStyleKey) prompt += formatClearedStyleContext();
-    activeStyleKey = null;
-    return { text: prompt, images, styleId: null, styleRevision: null, styleMode: 'none' };
+    return styleSession.prepare(payload);
+}
+
+async function sendWithStyleSession(provider, event, payload, state = styleSession) {
+    let prepared = null;
+    let attemptGeneration = null;
+    const result = await provider.send(event, () => {
+        prepared = state.prepare(payload);
+        attemptGeneration = state.generation;
+        const { nextStyleKey: _nextStyleKey, ...providerPayload } = prepared;
+        return providerPayload;
+    });
+    if (result?.success === false) return result;
+    state.commit(prepared, attemptGeneration);
+    return result || { success: true };
 }
 
 function setupAgentHandlers(ipcMain, win) {
     mainWindow = win;
-    ipcMain.handle('agent:send', (event, payload) => {
+    ipcMain.handle('agent:send', async (event, payload) => {
         try {
-            return ensureProvider().send(event, prepareStyledPrompt(payload));
+            const provider = ensureProvider();
+            return await sendWithStyleSession(provider, event, payload);
         } catch (error) {
             if (mainWindow && !mainWindow.isDestroyed()) {
                 mainWindow.webContents.send('agent:stderr', error.message);
@@ -85,7 +146,7 @@ function setupAgentHandlers(ipcMain, win) {
 function cleanupAgent() {
     for (const provider of Object.values(PROVIDERS)) provider.cleanup();
     activeProviderId = null;
-    activeStyleKey = null;
+    resetStyleSession();
 }
 
 module.exports = {
@@ -94,5 +155,7 @@ module.exports = {
     configuredProviderId,
     formatPromptWithTimelineContext,
     normalizePromptPayload,
-    prepareStyledPrompt
+    prepareStyledPrompt,
+    createStyleSessionState,
+    sendWithStyleSession
 };

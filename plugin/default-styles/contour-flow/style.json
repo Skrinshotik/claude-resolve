@@ -1,0 +1,10 @@
+{
+  "id": "contour-flow",
+  "name": "Contour — Flow",
+  "version": "2.0.0",
+  "extends": "contour-core",
+  "description": "Clear animated flows, architecture diagrams and data paths for explaining technical systems to non-specialists.",
+  "promptFiles": [
+    "VARIANT.md"
+  ]
+}

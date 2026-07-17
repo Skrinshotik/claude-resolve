@@ -16,7 +16,7 @@ RENDERER_SRC="$PLUGIN_SRC/renderer"
 # macOS plugins dir intentionally OMITS the "Support/" segment that the
 # Windows/ProgramData path includes — this matches Blackmagic's macOS layout.
 DEST="/Library/Application Support/Blackmagic Design/DaVinci Resolve/Workflow Integration Plugins/com.clauderesolve.plugin"
-INSTALLER_VERSION='0.8.0-beta'
+INSTALLER_VERSION='0.9.0-beta'
 
 # Runtime-dependency readiness tracker. Each dep we can't verify at the end is
 # recorded with the exact fix command the plugin's runtime shows, so installer
@@ -400,7 +400,17 @@ ok "Installed to $DEST"
 
 # 8 - Verify
 step 8 'Verifying installation'
-for rel in manifest.xml main.js dist/index.html renderer/render.js renderer/node_modules/playwright; do
+for rel in \
+    manifest.xml \
+    main.js \
+    dist/index.html \
+    renderer/render.js \
+    renderer/node_modules/playwright \
+    renderer/node_modules/@fontsource-variable/onest/files/onest-cyrillic-ext-wght-normal.woff2 \
+    renderer/node_modules/@fontsource-variable/onest/files/onest-cyrillic-wght-normal.woff2 \
+    renderer/node_modules/@fontsource-variable/onest/files/onest-latin-ext-wght-normal.woff2 \
+    renderer/node_modules/@fontsource-variable/onest/files/onest-latin-wght-normal.woff2
+do
     if [ ! -e "$DEST/$rel" ]; then
         fail "Verification failed - missing: $rel"
     fi

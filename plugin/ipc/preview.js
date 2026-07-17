@@ -13,6 +13,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { FONT_FACES, buildFontFaceRule } = require('../renderer/font-faces');
 
 const RENDERER_DIR = path.resolve(__dirname, '..', 'renderer');
 
@@ -20,13 +21,6 @@ const UMD_FILES = [
     path.join(RENDERER_DIR, 'vendor', 'react.production.min.js'),
     path.join(RENDERER_DIR, 'vendor', 'react-dom.production.min.js'),
     path.join(RENDERER_DIR, 'vendor', 'framer-motion.js'),
-];
-
-// (family, file, mime, format(), font-weight range)
-const FONT_FACES = [
-    ['Bricolage Grotesque', path.join(RENDERER_DIR, 'fonts', 'BricolageGrotesque-VF.ttf'),   'font/ttf',   'truetype', '200 800'],
-    ['Fraunces',            path.join(RENDERER_DIR, 'fonts', 'Fraunces-VF.woff2'),           'font/woff2', 'woff2',    '100 900'],
-    ['JetBrains Mono',      path.join(RENDERER_DIR, 'fonts', 'JetBrainsMono-VF.woff2'),      'font/woff2', 'woff2',    '100 800'],
 ];
 
 function buildBundle() {
@@ -39,14 +33,9 @@ function buildBundle() {
     }
     const umd = umdParts.join('\n');
 
-    const faceRules = FONT_FACES.map(([family, file, mime, fmt, weightRange]) => {
-        const b64 = fs.readFileSync(file).toString('base64');
-        return `@font-face {`
-            + ` font-family: "${family}";`
-            + ` src: url(data:${mime};base64,${b64}) format("${fmt}");`
-            + ` font-weight: ${weightRange};`
-            + ` font-display: block;`
-            + ` }`;
+    const faceRules = FONT_FACES.map(face => {
+        const b64 = fs.readFileSync(face.file).toString('base64');
+        return buildFontFaceRule(face, `data:${face.mime};base64,${b64}`);
     }).join('\n');
     const fonts = `<style id="__cr_fonts">${faceRules}</style>`;
 
@@ -63,4 +52,4 @@ function setupPreviewHandlers(ipcMain) {
     ipcMain.handle('preview:getRealtimeBundle', () => getBundle());
 }
 
-module.exports = { setupPreviewHandlers };
+module.exports = { setupPreviewHandlers, getBundle };

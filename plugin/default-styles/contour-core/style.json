@@ -1,0 +1,15 @@
+{
+  "id": "contour-core",
+  "name": "Contour Core",
+  "version": "2.0.0",
+  "hidden": true,
+  "description": "Shared visual, typography, component and motion language for the Contour preset family.",
+  "promptFiles": [
+    "SYSTEM.md",
+    "TOKENS.css",
+    "COMPONENTS.md",
+    "MOTION.md",
+    "CHECKLIST.md",
+    "reference.svg"
+  ]
+}

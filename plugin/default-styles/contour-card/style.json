@@ -1,0 +1,10 @@
+{
+  "id": "contour-card",
+  "name": "Contour — Signal Card",
+  "version": "2.0.0",
+  "extends": "contour-core",
+  "description": "A self-contained rounded editorial panel for explanations that need their own calm background and richer detail.",
+  "promptFiles": [
+    "VARIANT.md"
+  ]
+}
