@@ -1,4 +1,8 @@
-const MAX_CONTEXT_DURATION_SECONDS = 30;
+// In/Out also determines the exact rendered MOV duration. Two minutes keeps
+// long explanatory segments practical without letting an accidental full-timeline
+// selection create thousands of unnecessary frames.
+const MAX_CONTEXT_DURATION_SECONDS = 120;
+const LONG_CONTEXT_WARNING_SECONDS = 30;
 
 function finiteNumber(value) {
     const number = Number(value);
@@ -102,7 +106,10 @@ function buildTimelineContext({
     const durationFrames = Math.round(outFrameInclusive - inFrame + 1);
     const durationSeconds = durationFrames / frameRate;
     if (durationSeconds > MAX_CONTEXT_DURATION_SECONDS + 1e-6) {
-        throw new Error(`The In/Out range is ${durationSeconds.toFixed(1)}s. Select 30.0s or less.`);
+        throw new Error(
+            `The In/Out range is ${durationSeconds.toFixed(1)}s. ` +
+            `Select ${MAX_CONTEXT_DURATION_SECONDS.toFixed(1)}s or less.`
+        );
     }
 
     const selectionEndExclusive = outFrameInclusive + 1;
@@ -132,7 +139,12 @@ function buildTimelineContext({
 
     const trackIndex = subtitleTrack?.index || null;
     const trackName = subtitleTrack?.name || (trackIndex ? `S${trackIndex}` : null);
-    const warning = cues.length === 0 ? 'No subtitles in range' : null;
+    const warnings = [];
+    if (durationSeconds > LONG_CONTEXT_WARNING_SECONDS + 1e-6) {
+        warnings.push(`Long In/Out range (${durationSeconds.toFixed(1)}s): rendering may take longer`);
+    }
+    if (cues.length === 0) warnings.push('No subtitles in range');
+    const warning = warnings.length ? warnings.join(' · ') : null;
 
     return {
         projectId: String(projectId || ''),
@@ -198,6 +210,7 @@ function formatPromptWithTimelineContext(text, timelineContext) {
 
 module.exports = {
     MAX_CONTEXT_DURATION_SECONDS,
+    LONG_CONTEXT_WARNING_SECONDS,
     buildTimelineContext,
     formatPromptWithTimelineContext,
     formatRelativeTimestamp,

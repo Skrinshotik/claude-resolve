@@ -1,4 +1,7 @@
-const MAX_DURATION_SEC = 30;
+// Match the timeline-context ceiling. Long clips are intentional for narrated
+// explanations, while this still protects against accidentally rendering a
+// whole timeline as a frame-by-frame PNG sequence.
+const MAX_DURATION_SEC = 120;
 
 function resolveFramePlan({ fps, pageDuration, durationFrames }) {
     const frameRate = Number(fps);

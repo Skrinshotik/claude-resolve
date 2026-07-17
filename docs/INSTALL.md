@@ -43,7 +43,7 @@ Codex uses its `read-only` sandbox because it only generates HTML text. Renderin
 
 In Resolve: **Workspace > Workflow Integration > Claude Resolve**.
 
-For subtitle-aware motion graphics in Resolve 21, create subtitles on the timeline, set In/Out (maximum 30 seconds), then use the captions button next to the plugin prompt. The plugin reads the first enabled subtitle track directly and does not alter Deliver settings or automatically create subtitles.
+For subtitle-aware motion graphics in Resolve 21, create subtitles on the timeline, set In/Out (maximum 120 seconds; ranges over 30 seconds warn that rendering may take longer), then use the captions button next to the plugin prompt. The plugin reads the first enabled subtitle track directly and does not alter Deliver settings or automatically create subtitles.
 
 ## Fixes for common failures
 

@@ -147,7 +147,7 @@ window.styleAPI = {
     }
 };
 window.__qa.triggerStyleChange = () => qaStyleChanged?.();
-window.updatesAPI = { check: async () => ({ current: '0.9.0-beta', hasUpdate: false }) };
+window.updatesAPI = { check: async () => ({ current: '0.9.1-beta', hasUpdate: false }) };
 window.windowAPI = { resize: async () => {}, openExternal: () => {} };
 window.previewAPI = { getRealtimeBundle: async () => ({}) };
 

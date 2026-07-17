@@ -276,7 +276,7 @@ async function ensureServer() {
         clientInfo: {
             name: 'claude-resolve',
             title: 'Claude Resolve',
-            version: '0.9.0'
+            version: '0.9.1'
         }
     });
     notify('initialized');

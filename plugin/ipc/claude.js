@@ -187,7 +187,7 @@ Output exactly ONE \`\`\`html code block. First line inside the block must be a 
 \`\`\`
 
 The HTML must implement:
-- \`window.getAnimationDuration()\` — returns total animation duration in seconds (positive float, recommended 2–8s, hard ceiling 30s)
+- \`window.getAnimationDuration()\` — returns total animation duration in seconds (positive float, recommended 2–8s, hard ceiling 120s)
 
 The HTML must implement ONE of:
 - \`window.renderFrame(frame, fps)\` — synchronously sets the exact visual state for the given frame number

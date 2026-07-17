@@ -1,4 +1,4 @@
-# Claude Resolve (v0.9.0-beta)
+# Claude Resolve (v0.9.1-beta)
 
 **AI Motion Graphics Generator for DaVinci Resolve Studio**
 *by Oleg Kupshukov*
@@ -45,7 +45,7 @@ The installer checks for DaVinci Resolve and Node.js, installs the provider CLIs
 5. Preview the result in the built-in player.
 6. Click **Render .mov** to render it and import it to your timeline.
 
-Attached timeline context is sent once, then remains the active duration and placement for follow-up revisions until you clear it. The selected range must be 30 seconds or shorter. If it contains no subtitle items, the range still works and the plugin shows a warning.
+Attached timeline context is sent once, then remains the active duration and placement for follow-up revisions until you clear it. The selected range may be up to 120 seconds; ranges over 30 seconds show a render-time warning but remain usable. If it contains no subtitle items, the range still works and the plugin shows a warning.
 
 The selected brand style also remains active for revisions. Its full instructions and reference images are sent only when the style is first selected or its files change; follow-ups reuse the same style without duplicating the whole pack.
 

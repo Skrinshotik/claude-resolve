@@ -57,10 +57,23 @@ test('23.976 fps ranges keep their exact frame count', () => {
     assert.ok(Math.abs(context.durationSeconds - (24 / 23.976)) < 1e-9);
 });
 
-test('ranges longer than 30 seconds are rejected', () => {
+test('ranges over 30 seconds remain usable and report a render-time warning', () => {
+    const context = buildTimelineContext(base({
+        timelineEnd: 94000,
+        marks: { video: { in: 90000, out: 91262 } }
+    }));
+    assert.equal(context.durationFrames, 1263);
+    assert.equal(context.durationSeconds, 50.52);
+    assert.match(context.warning, /Long In\/Out range \(50\.5s\): rendering may take longer/);
+});
+
+test('ranges longer than 120 seconds are rejected', () => {
     assert.throws(
-        () => buildTimelineContext(base({ marks: { video: { in: 90000, out: 90750 } } })),
-        /30\.0s or less/
+        () => buildTimelineContext(base({
+            timelineEnd: 94000,
+            marks: { video: { in: 90000, out: 93001 } }
+        })),
+        /120\.0s or less/
     );
 });
 
@@ -114,4 +127,14 @@ test('renderer duration override uses the exact requested frame count', () => {
     assert.equal(plan.totalFrames, 24);
     assert.equal(plan.overridden, true);
     assert.ok(Math.abs(plan.duration - (24 / 23.976)) < 1e-9);
+});
+
+test('renderer accepts long timeline overrides up to 120 seconds', () => {
+    const plan = resolveFramePlan({ fps: 25, pageDuration: 1, durationFrames: 1263 });
+    assert.equal(plan.totalFrames, 1263);
+    assert.equal(plan.duration, 50.52);
+    assert.throws(
+        () => resolveFramePlan({ fps: 25, pageDuration: 1, durationFrames: 3001 }),
+        /exceeds 120s/
+    );
 });
